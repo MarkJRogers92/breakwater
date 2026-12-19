@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.scratch/
+.swarm/
+.DS_Store
+*.log
+playwright-report/
+test-results/

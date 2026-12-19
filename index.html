@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1420" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230b1827'/%3E%3Cpath d='M10 40h44M16 50h32M22 30l10-14 10 14' stroke='%23ffb14d' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <title>Breakwater — Harbor Sprint</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="harbor-canvas" aria-label="Breakwater Harbor race view"></canvas>
+
+      <div id="hud" class="hud">
+        <header class="brand">
+          <div class="brand-mark">BREAKWATER</div>
+          <div class="brand-sub">HARBOR FREIGHT CIRCUIT <span>·</span> DUSK SESSION</div>
+        </header>
+
+        <section class="telemetry" aria-label="Race telemetry">
+          <div class="cell">
+            <span class="label">POSITION</span>
+            <span class="value" id="hud-pos">P1 <small>/ 4</small></span>
+          </div>
+          <div class="cell">
+            <span class="label">LAP</span>
+            <span class="value" id="hud-lap">1 <small>/ 1</small></span>
+          </div>
+          <div class="cell wide">
+            <span class="label">RACE TIME</span>
+            <span class="value" id="hud-time">0:00.000</span>
+          </div>
+          <div class="cell speed">
+            <span class="label">SPEED</span>
+            <span class="value"><span id="hud-speed">0</span><small>KM/H</small></span>
+          </div>
+        </section>
+
+        <div class="route-chip" id="route-chip">
+          <span class="route-label">SECTION</span>
+          <span class="route-name" id="hud-region">DOCK STRAIGHT</span>
+          <span class="slingshot" id="hud-slingshot">SLINGSHOT READY</span>
+        </div>
+
+        <div class="controls" aria-label="Controls">
+          <span><kbd>W</kbd><kbd>↑</kbd> Throttle</span>
+          <span><kbd>S</kbd><kbd>↓</kbd> Brake</span>
+          <span><kbd>A</kbd><kbd>D</kbd><kbd>←</kbd><kbd>→</kbd> Steer</span>
+          <span><kbd>SPACE</kbd> Handbrake</span>
+          <span><kbd>R</kbd> Reset</span>
+          <span><kbd>ESC</kbd> Pause</span>
+        </div>
+
+        <section id="start-overlay" data-testid="start-overlay" class="overlay start-overlay">
+          <div class="eyebrow">BREAKWATER // HARBOR CIRCUIT 01</div>
+          <h1>HARBOR<br /><span>SPRINT</span></h1>
+          <p class="start-meta">1 LAP <i>·</i> 4 CARS <i>·</i> NATIVE WEBGPU</p>
+          <p class="start-copy">
+            One lap around the dusk freight quay. Hold the dock straight, slide through the Drift Bend
+            Slingshot zone, then bring it home under the gantry.
+          </p>
+          <div class="start-cta"><kbd>W</kbd> or <kbd>↑</kbd> to launch</div>
+          <div class="start-detail">Arrows / WASD drive <span>·</span> Space handbrake <span>·</span> R reset <span>·</span> Esc pause</div>
+        </section>
+
+        <section id="pause-overlay" data-testid="pause-overlay" class="overlay pause-overlay hidden" role="status">
+          <div class="eyebrow">SESSION HELD</div>
+          <h2>PAUSED</h2>
+          <p id="pause-reason">Simulation and chase camera are frozen.</p>
+          <div class="start-cta"><kbd>ESC</kbd> to resume <span class="sep">/</span> <kbd>R</kbd> reset to checkpoint</div>
+        </section>
+
+        <section id="finish-overlay" data-testid="finish-overlay" class="overlay finish-overlay hidden" role="status">
+          <div class="eyebrow">HARBOR SPRINT // ONE LAP</div>
+          <h2>FINISH</h2>
+          <div class="finish-result" id="finish-result">P1 · 0:00.000</div>
+          <p id="finish-sub">Breakwater Harbor complete.</p>
+          <div class="start-cta"><kbd>R</kbd> race again</div>
+        </section>
+
+        <section id="fatal" data-testid="fatal" class="overlay fatal hidden" role="alert">
+          <div class="eyebrow">RENDERER STOP</div>
+          <h2>WEBGPU UNAVAILABLE</h2>
+          <p id="fatal-detail">Breakwater requires Chrome with a working native WebGPU device. WebGL fallback is disabled.</p>
+        </section>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
