@@ -1,5 +1,5 @@
 // Captures 1920x1080 evidence screenshots from the production preview in installed Chrome.
-// Command: node tests/harbor-evidence.mjs [output-dir] [--wheels] (or HARBOR_EVIDENCE_OUT=dir)
+// Command: node tests/harbor-evidence.mjs [output-dir] [--wheels] [--front] (or HARBOR_EVIDENCE_OUT=dir)
 // Uses only real keyboard input (no sim/debug mutation) to drive from the grid into the Drift Bend.
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -158,6 +158,13 @@ try {
   await releaseAll(page);
   assert(underway, "did not reach the underway capture window");
   assert(bendDone, "did not reach the Drift Bend capture window with real keyboard driving");
+  if (process.argv.includes("--front") || process.argv.includes("--wheels")) {
+    await page.bringToFront();
+    await page.goto(`${preview.baseUrl}/?verify=1&view=front`, { waitUntil: "load" });
+    await page.waitForFunction(() => window.__HARBOR__?.state().ready, null, { timeout: 45000 });
+    await page.waitForTimeout(300);
+    await capture(page, "harbor-front-1920x1080.png", await getState());
+  }
   if (process.argv.includes("--wheels")) {
     for (const [side, key, sign] of [["left", "ArrowLeft", 1], ["right", "ArrowRight", -1]]) {
       await page.bringToFront();

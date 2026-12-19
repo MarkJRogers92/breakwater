@@ -94,6 +94,7 @@ async function boot(): Promise<void> {
   const params = new URL(location.href).searchParams;
   const verify = params.get("verify") === "1";
   const wheelView = verify ? params.get("wheel") : null;
+  const verifyView = verify ? params.get("view") : null;
   const canvas = byId<HTMLCanvasElement>("harbor-canvas");
   const startOverlay = byId<HTMLElement>("start-overlay");
   const pauseOverlay = byId<HTMLElement>("pause-overlay");
@@ -258,6 +259,11 @@ async function boot(): Promise<void> {
         wantPos.set(r.pose.x + rx * offset - fx * 0.65, r.pose.y + 0.8, r.pose.z + rz * offset - fz * 0.65);
         wantLook.set(r.pose.x, r.pose.y + 0.69, r.pose.z);
       }
+      // Verification-only three-quarter front view for the fascia/headlight pass (read-only).
+      if (verifyView === "front") {
+        wantPos.set(r.pose.x + fx * 3.4 + rx * 1.9, r.pose.y + 0.78, r.pose.z + fz * 3.4 + rz * 1.9);
+        wantLook.set(r.pose.x, r.pose.y + 0.64, r.pose.z);
+      }
 
       const needSnap = forceSnap || !camInit || camPos.distanceTo(wantPos) > 16;
       if (needSnap) {
@@ -271,7 +277,7 @@ async function boot(): Promise<void> {
       }
       camera.position.copy(camPos);
       camera.lookAt(camLook);
-      const fovTarget = wheelView === "left" || wheelView === "right" ? 72 : 56 + speedFrac * 8.5;
+      const fovTarget = wheelView === "left" || wheelView === "right" || verifyView === "front" ? 72 : 56 + speedFrac * 8.5;
       camera.fov += (fovTarget - camera.fov) * (needSnap ? 1 : 1 - Math.exp(-Math.max(0, dt) * 3));
       camera.updateProjectionMatrix();
     };

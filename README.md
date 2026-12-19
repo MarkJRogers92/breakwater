@@ -48,7 +48,7 @@ node tests/harbor-evidence.mjs evidence/<round>
 - `tests/harbor-car-geometry.mjs`: procedural car geometry invariants.
 - `tests/sim-core.test.ts`: deterministic simulation, physics and AI race tests.
 - `tests/harbor-smoke.mjs`: native WebGPU smoke and real keyboard input in installed Chrome.
-- `tests/harbor-evidence.mjs`: matched 1080p captures and hero crop; add `--wheels` for the low side views.
+- `tests/harbor-evidence.mjs`: matched 1080p captures and hero crop; add `--wheels` for the low side views and `--front` for the verification-only three-quarter front view.
 
 ## Project layout
 
