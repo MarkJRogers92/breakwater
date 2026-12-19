@@ -387,6 +387,32 @@ Claude Sonnet pro the sky/city/shadow patches.
   bend glints fainter/uneven, less ladder-like (two-cluster gap not confirmable at different camera).
   Frames only like-for-like for stationary hero crop.
 
+## Public release + GitHub Pages
+
+- Repo: https://github.com/MarkJRogers92/breakwater (public, includes source, tests, PROGRESS, all evidence
+  folders; excludes node_modules/dist/.scratch/.swarm via `.gitignore`).
+- Pages: https://markjrogers92.github.io/breakwater/ — `.github/workflows/pages.yml` builds/deploys on
+  push to main; `vite.config.ts` sets relative `base: './'`. Deployment verified live in Chrome: native
+  WebGPU backend ready, no page errors.
+- README added with play link, controls, local dev, verification and layout.
+
+## Round 26 — GT-R-inspired car restyle
+
+- Blue metallic hero (accent silver-white), number 07; dark rims; wide black grille + surround + corner
+  intakes; slim angled hood/fender headlamp strips; four round red-ring tail lamps; quad recessed exhausts;
+  dark painted hood vents and slanted side-gill slits. Verification-only front camera added.
+- Checks: geometry/strict tsc/typecheck/19 tests/native WebGPU smoke/evidence PASS with front + wheels.
+- Claude review: modest improvement; round tail lamps/quad exhaust clear wins, silhouette still retro,
+  blue a little dark, headlamp strips blew out. Refined in R27.
+
+## Round 27 — GT-style refinement
+
+- Hero blue `0x1e62a8` → `0x2a72bd`; headlamp lens widened/slightly taller, housing raised; headlight
+  emissive 4.8 → 2.6 and warmer; front strips no longer pure white.
+- Checks: all PASS; final evidence/hashes `evidence/r27/notes.md`. Front + wheels captured.
+- Remaining major cue: hull/roof/greenhouse silhouette still reads vintage rally coupe; next pass should
+  target a lower, wider-shouldered modern coupe shape if matching the reference silhouette.
+
 ### Harbor slice — files and design
 - New: `index.html`, `src/style.css`, `src/main.ts`, `src/view/textures.ts` (procedural canvas textures: asphalt color/roughness, concrete, water, dusk sky, signs, checkers, puddles, chevrons, roundels), `src/view/track.ts` (road/shoulders/embankments from `HARBOR.samples` y/width, barriers with inner faces on rail points, markings, grid slots, puddles, Start/Finish gantry, Slingshot entry/exit gantries, painted chevrons), `src/view/cars.ts` (extruded hull, tinted greenhouse prism, pillars, aero, lights, wheels, roundels, clearcoat paint, contact shadow, hero headlight pool), `src/view/world.ts` (sky dome + PMREM environment from procedural equirect, FogExp2, lights/PCF shadow setup, quay, water, three cranes, freighter, instanced containers, warehouse, tanks, lighthouse, lamps/pools, distant silhouettes/rounded hills), `tests/harbor-harness.mjs`, `tests/harbor-smoke.mjs`, `tests/harbor-evidence.mjs`, `evidence/*.png`.
 - `src/main.ts`: `createRace(HARBOR, HERO_CAR, 1, { racerCount: 4 })`; input only from keyboard (`stepRace(race, input)`, no `aiPlayer`); fixed 120 Hz accumulator, max 8 steps/frame, frame dt clamp 0.1 s, backlog clamp, auto-pause + key release on blur/visibility hidden; damped low chase camera; HUD and start/pause/finish/fatal overlays; startup rejects anything other than active `WebGPUBackend` with a live device.

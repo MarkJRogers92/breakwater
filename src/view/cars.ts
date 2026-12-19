@@ -33,7 +33,7 @@ interface TeamSpec {
 }
 
 const TEAMS: TeamSpec[] = [
-  { color: 0x1e62a8, accent: 0xf3f5f8, number: "07", metalness: 0.72, numberBg: "#f4eee2", numberFg: "#15171a" },
+  { color: 0x2a72bd, accent: 0xf3f5f8, number: "07", metalness: 0.68, numberBg: "#f4eee2", numberFg: "#15171a" },
   { color: 0x1c7f8f, accent: 0xffd27a, number: "12", metalness: 0.68, numberBg: "#f4eee2", numberFg: "#10181d" },
   { color: 0xe2d6bf, accent: 0x1f3345, number: "24", metalness: 0.3, numberBg: "#18242e", numberFg: "#f1eadb" },
   { color: 0x35446b, accent: 0xffb14b, number: "31", metalness: 0.66, numberBg: "#ffb14b", numberFg: "#11161f" },
@@ -755,7 +755,7 @@ function makeShared(): Shared {
     sidewall: new THREE.MeshStandardNodeMaterial({ color: 0x23262a, roughness: 0.84, metalness: 0.0 }),
     rim: new THREE.MeshStandardNodeMaterial({ color: 0x747c89, roughness: 0.27, metalness: 0.9, envMapIntensity: 1.35 }),
     darkMetal: new THREE.MeshStandardNodeMaterial({ color: 0x1b1e22, roughness: 0.42, metalness: 0.8 }),
-    headlight: new THREE.MeshStandardNodeMaterial({ color: 0xfff4de, emissive: 0xffe4b4, emissiveIntensity: 4.8, roughness: 0.25, metalness: 0.1 }),
+    headlight: new THREE.MeshStandardNodeMaterial({ color: 0xfff0d8, emissive: 0xffd9a8, emissiveIntensity: 2.6, roughness: 0.3, metalness: 0.15 }),
     accentChrome: new THREE.MeshStandardNodeMaterial({ color: 0xe9e4d6, roughness: 0.22, metalness: 0.85 }),
     rimGeo: new THREE.TorusGeometry(0.218, 0.012, 8, 48).rotateY(Math.PI / 2),
     hubGeo: new THREE.CylinderGeometry(0.052, 0.052, 0.022, 24).rotateZ(Math.PI / 2),
@@ -778,8 +778,8 @@ function makeShared(): Shared {
     grilleSurroundGeo: new RoundedBoxGeometry(0.82, 0.24, 0.05, 2, 0.032),
     grilleGeo: new RoundedBoxGeometry(0.74, 0.19, 0.065, 2, 0.028),
     intakeGeo: new RoundedBoxGeometry(0.14, 0.16, 0.06, 2, 0.022),
-    headlightHousingGeo: new RoundedBoxGeometry(0.36, 0.045, 0.06, 2, 0.018),
-    headlightLensGeo: new RoundedBoxGeometry(0.27, 0.025, 0.04, 2, 0.01),
+    headlightHousingGeo: new RoundedBoxGeometry(0.36, 0.05, 0.06, 2, 0.018),
+    headlightLensGeo: new RoundedBoxGeometry(0.3, 0.032, 0.045, 2, 0.014),
     // R26 quad round tail lamps: dark backing, glowing ring and centre.
     tailBackGeo: new THREE.CircleGeometry(0.068, 24).rotateY(Math.PI),
     tailRingGeo: new THREE.TorusGeometry(0.06, 0.018, 8, 28),
@@ -1090,7 +1090,7 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
     housing.rotation.z = side * 0.1;
     root.add(housing);
     const lamp = new THREE.Mesh(shared.headlightLensGeo, shared.headlight);
-    lamp.position.set(side * 0.5, hlY + 0.033, 2.084);
+    lamp.position.set(side * 0.5, hlY + 0.03, 2.084);
     lamp.rotation.y = side * 0.26;
     lamp.rotation.z = side * 0.1;
     root.add(lamp);
