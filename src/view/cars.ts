@@ -426,6 +426,22 @@ export function heroRearGlassReflectionGeometry(): THREE.BufferGeometry {
   return g;
 }
 
+/** Body-colour C-pillar sail panel closing the rear corner of the side glass into a tapered quarter window. */
+export function heroQuarterGeometry(side: 1 | -1): THREE.BufferGeometry {
+  const { xB, xT, yB, yT, zBR, zTR } = HERO_CABIN;
+  const frontZ = zTR - 0.36;
+  const pts = [
+    side * (xB + 0.006), yB, frontZ,
+    side * (xB + 0.006), yB, zBR,
+    side * (xT + 0.006), yT + 0.002, zTR,
+  ];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  g.setIndex(side > 0 ? [0, 1, 2] : [0, 2, 1]);
+  g.computeVertexNormals();
+  return g;
+}
+
 export function heroCabinGeometry(): THREE.BufferGeometry {
   const xB = CABIN_XB, xT = CABIN_XT, yB = CABIN_YB, yT = CABIN_YT;
   const zBF = CABIN_ZBF, zBR = CABIN_ZBR, zTF = CABIN_ZTF, zTR = CABIN_ZTR;
@@ -686,6 +702,8 @@ interface Shared {
   cabin: THREE.BufferGeometry;
   heroCabin: THREE.BufferGeometry;
   heroReflection: THREE.BufferGeometry;
+  heroQuarterR: THREE.BufferGeometry;
+  heroQuarterL: THREE.BufferGeometry;
   roof: THREE.BufferGeometry;
   heroRoof: THREE.BufferGeometry;
   wing: THREE.BufferGeometry;
@@ -782,6 +800,8 @@ function makeShared(): Shared {
     cabin: cabinGeometry(),
     heroCabin: heroCabinGeometry(),
     heroReflection: heroRearGlassReflectionGeometry(),
+    heroQuarterR: heroQuarterGeometry(1),
+    heroQuarterL: heroQuarterGeometry(-1),
     roof: new RoundedBoxGeometry(1.07, 0.09, 1.0, 2, 0.041),
     heroRoof: heroRoofGeometry(),
     wing: new RoundedBoxGeometry(1.72, 0.065, 0.36, 2, 0.03),
@@ -843,7 +863,7 @@ function applyHeroPaintNodes(mat: THREE.MeshPhysicalNodeMaterial, accentHex: num
   };
   // painted accent stripes
   const hood = fill(max(ax.sub(0.17), abs(z.sub(1.25)).sub(0.58))).mul(smoothstep(0.76, 0.79, y));
-  const roof = fill(max(ax.sub(0.18), abs(z.add(0.27)).sub(0.48))).mul(smoothstep(1.398, 1.41, y));
+  const roof = fill(max(ax.sub(0.18), abs(z.add(0.27)).sub(0.48))).mul(smoothstep(1.3, 1.32, y));
   const stripe = max(hood, roof);
   // R26 GT-style hood vents and front-fender gills, recessed dark in the paint nodes (no floating boxes).
   const ventSlit = (xc: number) => fill(max(abs(ax.sub(xc).add(z.sub(1.35).mul(0.14))).sub(0.022), abs(z.sub(1.35)).sub(0.16)));
@@ -975,7 +995,12 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
     // Dusk sky reflection glued a few millimetres outside the raked rear glass.
     const reflection = new THREE.Mesh(shared.heroReflection, shared.heroGlassReflection);
     reflection.renderOrder = 2;
-    root.add(reflection);
+    // Body-colour quarter sail panels thicken the C-pillars and taper the side glass.
+    const qr = new THREE.Mesh(shared.heroQuarterR, bodyMat);
+    const ql = new THREE.Mesh(shared.heroQuarterL, bodyMat);
+    qr.castShadow = ql.castShadow = true;
+    qr.receiveShadow = ql.receiveShadow = true;
+    root.add(reflection, qr, ql);
   }
   const roof = new THREE.Mesh(hero ? shared.heroRoof : shared.roof, shellMat);
   // heroRoofGeometry() is built in car space already; only the shared box roof needs placing.
@@ -983,20 +1008,18 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
   roof.castShadow = true;
   root.add(roof);
 
-  // R28 modern greenhouse: slim flat pillars flush with the glass, no roof-rail bars.
-  // Hero pillar feet are planted on the lofted shoulder (slightly sunk) instead of hovering above it.
-  const foot = (x: number, z: number, rivalY: number): number => (hero ? heroDeckY(x, z) - 0.015 : rivalY);
+  // R28/R29 modern greenhouse: slim flat pillars flush with the glass edges, no roof-rail bars.
   const pillarTopY = HERO_CABIN.yT + 0.012;
   for (const side of [-1, 1] as const) {
-    const aBase = new THREE.Vector3(side * 0.765, foot(0.765, 0.6, 0.965), 0.6);
-    const aTop = new THREE.Vector3(side * 0.525, pillarTopY, HERO_CABIN.zTF + 0.012);
+    const aBase = new THREE.Vector3(side * (HERO_CABIN.xB + 0.002), HERO_CABIN.yB, HERO_CABIN.zBF);
+    const aTop = new THREE.Vector3(side * (HERO_CABIN.xT + 0.002), pillarTopY, HERO_CABIN.zTF);
     root.add(panelBetween(aBase, aTop, 0.052, 0.024, bodyMat));
-    const cBase = new THREE.Vector3(side * 0.765, foot(0.765, -1.27, 0.98), -1.27);
-    const cTop = new THREE.Vector3(side * 0.535, pillarTopY, HERO_CABIN.zTR - 0.012);
-    root.add(panelBetween(cBase, cTop, 0.085, 0.03, bodyMat));
-    const bBase = new THREE.Vector3(side * 0.782, foot(0.782, -0.33, 0.955), -0.33);
-    const bTop = new THREE.Vector3(side * 0.545, pillarTopY, -0.35);
-    root.add(panelBetween(bBase, bTop, 0.03, 0.018, shared.black));
+    const cBase = new THREE.Vector3(side * (HERO_CABIN.xB + 0.002), HERO_CABIN.yB, HERO_CABIN.zBR);
+    const cTop = new THREE.Vector3(side * (HERO_CABIN.xT + 0.002), pillarTopY, HERO_CABIN.zTR);
+    root.add(panelBetween(cBase, cTop, 0.06, 0.026, bodyMat));
+    const bBase = new THREE.Vector3(side * (HERO_CABIN.xB + 0.006), HERO_CABIN.yB, -0.35);
+    const bTop = new THREE.Vector3(side * (HERO_CABIN.xT + 0.006), pillarTopY, -0.35);
+    root.add(panelBetween(bBase, bTop, 0.022, 0.014, shared.black));
   }
 
   // racing stripes are painted into the shell (applyHeroPaintNodes) — the old box slabs floated

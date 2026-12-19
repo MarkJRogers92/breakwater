@@ -2,7 +2,7 @@
 // Run: node tests/harbor-car-geometry.mjs (assert-based; exit 1 on failure).
 import assert from "node:assert/strict";
 import * as cars from "../src/view/cars.ts";
-import { heroHullGeometry, heroCabinGeometry, heroRearGlassReflectionGeometry, heroDucktailGeometry, heroDeckY, DUCKTAIL_SPAN, heroRoofGeometry, heroSideX, heroSideDecalGeometry, HERO_WHEEL_FIT, HERO_COCKPIT, HERO_CABIN } from "../src/view/cars.ts";
+import { heroHullGeometry, heroCabinGeometry, heroRearGlassReflectionGeometry, heroDucktailGeometry, heroDeckY, DUCKTAIL_SPAN, heroRoofGeometry, heroSideX, heroSideDecalGeometry, HERO_WHEEL_FIT, HERO_COCKPIT, HERO_CABIN, heroQuarterGeometry } from "../src/view/cars.ts";
 
 const finite = (v) => Number.isFinite(v);
 const verts = (g) => {
@@ -100,6 +100,22 @@ assert.ok(midWidth - tailWidth > 0.04, `heroHull: rounded/tapered fender-to-tail
       assert.ok(wz > zBR + (zTR - zBR) * t + 0.02, "cockpit part ahead of rear glass");
     }
   }
+}
+
+// --- R29: body-colour C-pillar sail panels sit just outside the side glass and point to the roof ---
+for (const side of [1, -1]) {
+  const q = heroQuarterGeometry(side);
+  checkCommon(q, `quarter${side}`);
+  const qv = verts(q);
+  const { xB, xT, yB, yT, zBR } = HERO_CABIN;
+  for (const [x, y, z] of qv) {
+    const planeX = xB + (xT - xB) * Math.max(0, Math.min(1, (y - yB) / (yT - yB)));
+    assert.ok(Math.sign(x) === side, `quarter${side}: on its own side`);
+    assert.ok(Math.abs(x) - planeX > 0.004 && Math.abs(x) - planeX < 0.01, `quarter${side}: hugs glass plane (gap ${(Math.abs(x) - planeX).toFixed(4)})`);
+    assert.ok(z >= zBR - 1e-3 && y <= yT + 0.003, `quarter${side}: covers rear glass corner`);
+  }
+  const qn = q.getAttribute("normal");
+  assert.ok(Math.sign(qn.getX(0)) === side, `quarter${side}: faces outward`);
 }
 
 // --- hero cabin: curved rear glass follows deck crown, bows for reflection, seals to roof/side ---

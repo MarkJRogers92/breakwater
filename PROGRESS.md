@@ -423,7 +423,20 @@ Claude Sonnet pro the sky/city/shadow patches.
   with exported `HERO_CABIN`.
 - Checks: geometry PASS, strict tsc PASS, typecheck PASS, 19/19 tests, native WebGPU smoke PASS,
   evidence PASS with front + both locks. Hashes/notes in `evidence/r28/notes.md`.
-- Review `r28-silhouette` (Claude Sonnet pro) pending.
+- R28 review (`r28-silhouette`, Claude Sonnet pro vision, `ses_d7368be67ffemE4mN7dd5QbhRY`):
+  clear improvement — reads as a low fastback coupe, cage frame gone, no glass-through-roof/floating
+  pillars, no regressions. Minor A-pillar base spike; B-pillar thin stick; biggest remaining cue:
+  thin wireframe-like greenhouse, wants thicker body-colour C-pillars / tapered quarter window.
+- R29 follow-up (below) adds C-pillar sail panels, aligns pillars to glass edges, restores the roof stripe.
+
+## Round 29 — C-pillar sail panels and pillar alignment
+
+- Added exported `heroQuarterGeometry` + shared meshes; pillar bases/tops moved onto side-glass edges.
+- Roof stripe threshold fixed for lowered roof (was lost in R28 captures).
+- Checks: geometry PASS (new quarter assertions), strict tsc PASS, typecheck PASS, 19/19 tests, native
+  WebGPU smoke PASS, evidence PASS with front + both locks. Hashes/notes: `evidence/r29/notes.md`.
+- Lead inspected R29 side/front/crop; no further independent review after R29 (R28 review governed the
+  silhouette direction).
 
 ### Harbor slice — files and design
 - New: `index.html`, `src/style.css`, `src/main.ts`, `src/view/textures.ts` (procedural canvas textures: asphalt color/roughness, concrete, water, dusk sky, signs, checkers, puddles, chevrons, roundels), `src/view/track.ts` (road/shoulders/embankments from `HARBOR.samples` y/width, barriers with inner faces on rail points, markings, grid slots, puddles, Start/Finish gantry, Slingshot entry/exit gantries, painted chevrons), `src/view/cars.ts` (extruded hull, tinted greenhouse prism, pillars, aero, lights, wheels, roundels, clearcoat paint, contact shadow, hero headlight pool), `src/view/world.ts` (sky dome + PMREM environment from procedural equirect, FogExp2, lights/PCF shadow setup, quay, water, three cranes, freighter, instanced containers, warehouse, tanks, lighthouse, lamps/pools, distant silhouettes/rounded hills), `tests/harbor-harness.mjs`, `tests/harbor-smoke.mjs`, `tests/harbor-evidence.mjs`, `evidence/*.png`.
