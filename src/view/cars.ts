@@ -70,6 +70,17 @@ function strut(a: THREE.Vector3, b: THREE.Vector3, radius: number, mat: THREE.Ma
   return mesh;
 }
 
+/** Slim flat body pillar (replaces round tube struts that read as roll-cage bars). */
+function panelBetween(a: THREE.Vector3, b: THREE.Vector3, width: number, thick: number, mat: THREE.Material): THREE.Mesh {
+  const dir = new THREE.Vector3().subVectors(b, a);
+  const len = dir.length();
+  const mesh = new THREE.Mesh(new RoundedBoxGeometry(width, len, thick, 2, Math.min(width, thick) * 0.32), mat);
+  mesh.position.copy(a).addScaledVector(dir, 0.5);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  mesh.castShadow = true;
+  return mesh;
+}
+
 export function hullGeometry(): THREE.BufferGeometry {
   const shape = new THREE.Shape();
   const pts: [number, number][] = [
@@ -352,23 +363,27 @@ export function heroHullGeometry(): THREE.BufferGeometry {
  * Hero-only greenhouse: rear glass and windscreen are tessellated, crowned and slightly bowed
  * panels that plug into the lofted deck crown and roof; side windows stay flush with the pillars.
  */
-const CABIN_XB = 0.77;
-const CABIN_XT = 0.515;
-const CABIN_YB = 0.945;
-const CABIN_YT = 1.37;
-const CABIN_ZBF = 0.6;
-const CABIN_ZBR = -1.26;
-const CABIN_ZTF = 0.2;
-const CABIN_ZTR = -0.74;
+export const HERO_CABIN = {
+  xB: 0.77, xT: 0.54, yB: 0.945, yT: 1.33,
+  zBF: 0.6, zBR: -1.3, zTF: 0.14, zTR: -0.64,
+} as const;
+const CABIN_XB = HERO_CABIN.xB;
+const CABIN_XT = HERO_CABIN.xT;
+const CABIN_YB = HERO_CABIN.yB;
+const CABIN_YT = HERO_CABIN.yT;
+const CABIN_ZBF = HERO_CABIN.zBF;
+const CABIN_ZBR = HERO_CABIN.zBR;
+const CABIN_ZTF = HERO_CABIN.zTF;
+const CABIN_ZTR = HERO_CABIN.zTR;
 // Outward normal of the raked rear glass (rearward and up), used to lift the reflection overlay.
-const REAR_GLASS_NORMAL: [number, number, number] = [0, 0.774, -0.633];
+const REAR_GLASS_NORMAL: [number, number, number] = [0, 0.865, -0.505];
 const REFLECTION_OFFSET = 0.004;
 
 /** Point on the hero's bowed rear glass; u runs left->right, v top->bottom. */
 function rearGlassPoint(u: number, v: number): [number, number, number] {
   const s = 1 - 2 * u;
   const width = CABIN_XB + (CABIN_XT - CABIN_XB) * v;
-  const crown = (0.058 + (0.016 - 0.058) * v) * (1 - s * s);
+  const crown = (0.05 + (0.014 - 0.05) * v) * (1 - s * s);
   return [
     s * width,
     CABIN_YB + (CABIN_YT - CABIN_YB) * v + crown,
@@ -517,7 +532,7 @@ export function heroDucktailGeometry(): THREE.BufferGeometry {
  * and rounds down into the pillars, replacing the shared rounded-box roof slab.
  */
 export function heroRoofGeometry(): THREE.BufferGeometry {
-  const stations = [-0.80, -0.72, -0.58, -0.4, -0.2, 0.0, 0.14, 0.23, 0.26];
+  const stations = [-0.69, -0.62, -0.5, -0.34, -0.16, 0.02, 0.11, 0.17, 0.2];
   // half profile bottom-centre → edge → top-centre: [x fraction, y fraction]
   const profile: readonly (readonly [number, number])[] = [
     [0.0, -1.0], [0.58, -0.92], [0.9, -0.5], [1.0, 0.0],
@@ -527,10 +542,10 @@ export function heroRoofGeometry(): THREE.BufferGeometry {
   const pos: number[] = [];
   const col: number[] = [];
   for (const z of stations) {
-    const t = (z + 0.8) / 1.06; // 0 rear → 1 windscreen header
-    const W = 0.535 - 0.065 * THREE.MathUtils.smoothstep(t, 0.45, 1);
-    const yc = 1.39 - 0.012 * THREE.MathUtils.smoothstep(t, 0.6, 1);
-    const H = 0.038;
+    const t = (z + 0.69) / 0.89; // 0 rear → 1 windscreen header
+    const W = 0.57 - 0.025 * THREE.MathUtils.smoothstep(t, 0.45, 1);
+    const yc = 1.348 - 0.01 * THREE.MathUtils.smoothstep(t, 0.6, 1);
+    const H = 0.036;
     for (let k = 0; k < N; k++) {
       const half = profile[k < profile.length ? k : profile.length * 2 - 2 - k];
       const side = k < profile.length ? 1 : -1;
@@ -550,10 +565,10 @@ export function heroRoofGeometry(): THREE.BufferGeometry {
     }
   }
   const rearCenter = pos.length / 3;
-  pos.push(0, 1.39, stations[0]);
+  pos.push(0, 1.348, stations[0]);
   col.push(0.985, 0.985, 0.985);
   const frontCenter = pos.length / 3;
-  pos.push(0, 1.378, stations[stations.length - 1]);
+  pos.push(0, 1.338, stations[stations.length - 1]);
   col.push(0.985, 0.985, 0.985);
   const lastRing = (stations.length - 1) * N;
   for (let j = 0; j < N; j++) {
@@ -632,11 +647,11 @@ function makeWheel(side: 1 | -1, shared: Shared): { pivot: THREE.Group; spin: TH
 
 
 export const HERO_COCKPIT = {
-  dash: { at: [0, 1.0, 0.34], size: [1.22, 0.1, 0.24] },
-  seatBack: { at: [0.36, 1.045, -0.2], size: [0.39, 0.4, 0.13], tilt: -0.12 },
+  dash: { at: [0, 1.0, 0.31], size: [1.22, 0.1, 0.24] },
+  seatBack: { at: [0.36, 1.035, -0.2], size: [0.39, 0.4, 0.13], tilt: -0.12 },
   seatBase: { at: [0.36, 0.985, -0.05], size: [0.39, 0.12, 0.42] },
-  headrest: { at: [0.36, 1.255, -0.25], size: [0.25, 0.13, 0.11], tilt: -0.12 },
-  bench: { at: [0, 1.05, -0.84], size: [1.12, 0.26, 0.12], tilt: 0.12 },
+  headrest: { at: [0.36, 1.235, -0.25], size: [0.25, 0.13, 0.11], tilt: -0.12 },
+  bench: { at: [0, 1.04, -0.82], size: [1.12, 0.26, 0.12], tilt: 0.12 },
   steering: { at: [0.34, 1.1, 0.22], radius: 0.13, tube: 0.02, tilt: -0.42 },
 } as const;
 
@@ -968,14 +983,20 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
   roof.castShadow = true;
   root.add(roof);
 
-  // pillars and roof rails (tops follow the taller-raked, narrower greenhouse)
+  // R28 modern greenhouse: slim flat pillars flush with the glass, no roof-rail bars.
   // Hero pillar feet are planted on the lofted shoulder (slightly sunk) instead of hovering above it.
   const foot = (x: number, z: number, rivalY: number): number => (hero ? heroDeckY(x, z) - 0.015 : rivalY);
+  const pillarTopY = HERO_CABIN.yT + 0.012;
   for (const side of [-1, 1] as const) {
-    root.add(strut(new THREE.Vector3(side * 0.765, foot(0.765, 0.57, 0.965), 0.57), new THREE.Vector3(side * 0.52, 1.375, 0.21), 0.036, bodyMat));
-    root.add(strut(new THREE.Vector3(side * 0.765, foot(0.765, -1.22, 0.98), -1.22), new THREE.Vector3(side * 0.52, 1.375, -0.75), 0.048, bodyMat));
-    root.add(strut(new THREE.Vector3(side * 0.782, foot(0.782, -0.33, 0.955), -0.33), new THREE.Vector3(side * 0.53, 1.375, -0.38), 0.025, shared.black));
-    root.add(strut(new THREE.Vector3(side * 0.515, 1.418, 0.19), new THREE.Vector3(side * 0.515, 1.418, -0.76), 0.03, bodyMat));
+    const aBase = new THREE.Vector3(side * 0.765, foot(0.765, 0.6, 0.965), 0.6);
+    const aTop = new THREE.Vector3(side * 0.525, pillarTopY, HERO_CABIN.zTF + 0.012);
+    root.add(panelBetween(aBase, aTop, 0.052, 0.024, bodyMat));
+    const cBase = new THREE.Vector3(side * 0.765, foot(0.765, -1.27, 0.98), -1.27);
+    const cTop = new THREE.Vector3(side * 0.535, pillarTopY, HERO_CABIN.zTR - 0.012);
+    root.add(panelBetween(cBase, cTop, 0.085, 0.03, bodyMat));
+    const bBase = new THREE.Vector3(side * 0.782, foot(0.782, -0.33, 0.955), -0.33);
+    const bTop = new THREE.Vector3(side * 0.545, pillarTopY, -0.35);
+    root.add(panelBetween(bBase, bTop, 0.03, 0.018, shared.black));
   }
 
   // racing stripes are painted into the shell (applyHeroPaintNodes) — the old box slabs floated

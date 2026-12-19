@@ -2,7 +2,7 @@
 // Run: node tests/harbor-car-geometry.mjs (assert-based; exit 1 on failure).
 import assert from "node:assert/strict";
 import * as cars from "../src/view/cars.ts";
-import { heroHullGeometry, heroCabinGeometry, heroRearGlassReflectionGeometry, heroDucktailGeometry, heroDeckY, DUCKTAIL_SPAN, heroRoofGeometry, heroSideX, heroSideDecalGeometry, HERO_WHEEL_FIT, HERO_COCKPIT } from "../src/view/cars.ts";
+import { heroHullGeometry, heroCabinGeometry, heroRearGlassReflectionGeometry, heroDucktailGeometry, heroDeckY, DUCKTAIL_SPAN, heroRoofGeometry, heroSideX, heroSideDecalGeometry, HERO_WHEEL_FIT, HERO_COCKPIT, HERO_CABIN } from "../src/view/cars.ts";
 
 const finite = (v) => Number.isFinite(v);
 const verts = (g) => {
@@ -87,14 +87,14 @@ assert.ok(midWidth - tailWidth > 0.04, `heroHull: rounded/tapered fender-to-tail
     HERO_COCKPIT.headrest, HERO_COCKPIT.bench,
     { at: HERO_COCKPIT.steering.at, size: [0.3, 0.3, 0.1], tilt: HERO_COCKPIT.steering.tilt },
   ];
-  const yB = 0.945, yT = 1.37, xB = 0.77, xT = 0.515, zBF = 0.6, zTF = 0.2, zBR = -1.26, zTR = -0.74;
+  const { xB, xT, yB, yT, zBF, zTF, zBR, zTR } = HERO_CABIN;
   for (const { at, size, tilt = 0 } of parts) {
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
       const x = sx * size[0] / 2, y = sy * size[1] / 2, z = sz * size[2] / 2;
       const ry = y * Math.cos(tilt) - z * Math.sin(tilt), rz = y * Math.sin(tilt) + z * Math.cos(tilt);
       const wy = at[1] + ry, wx = at[0] + x, wz = at[2] + rz;
       const t = Math.max(0, Math.min(1, (wy - yB) / (yT - yB)));
-      assert.ok(wy > 0.5 && wy < 1.335, `cockpit part stays inside hull and below roof at y=${wy.toFixed(3)}`);
+      assert.ok(wy > 0.5 && wy < yT - 0.015, `cockpit part stays inside hull and below roof at y=${wy.toFixed(3)}`);
       assert.ok(Math.abs(wx) < xB + (xT - xB) * t - 0.025, `cockpit part inside side glass at |x|=${Math.abs(wx).toFixed(3)}`);
       assert.ok(wz < zBF + (zTF - zBF) * t - 0.02, "cockpit part behind windscreen");
       assert.ok(wz > zBR + (zTR - zBR) * t + 0.02, "cockpit part ahead of rear glass");
@@ -109,13 +109,13 @@ assert.ok(cabinCount > 120, `heroCabin: curved rear glass tessellated (verts=${c
 const cv = verts(cabin);
 const cb = bounds(cv);
 assert.ok(cb.minX > -0.79 && cb.maxX < 0.79 && cb.minY > 0.93 && cb.minY < 0.96 && cb.maxY < 1.50, `heroCabin: fits roof/pillars (${cb.minX.toFixed(3)}..${cb.maxX.toFixed(3)}, y ${cb.minY.toFixed(3)}..${cb.maxY.toFixed(3)})`);
-assert.ok(cb.minZ > -1.29 && cb.maxZ < 0.62, `heroCabin: tight z bounds (${cb.minZ.toFixed(3)}..${cb.maxZ.toFixed(3)})`);
+assert.ok(cb.minZ > -1.34 && cb.maxZ < 0.62, `heroCabin: tight z bounds (${cb.minZ.toFixed(3)}..${cb.maxZ.toFixed(3)})`);
 
-// R12: more tapered greenhouse — roof edge clearly narrower than the beltline, longer raked screens
-const cabinTopW = Math.max(...cv.filter(([, y]) => y > 1.35).map(([x]) => Math.abs(x)));
+// R28: lower, wider-top, longer-raked modern greenhouse — roof edge narrower than the beltline
+const cabinTopW = Math.max(...cv.filter(([, y]) => y > 1.3).map(([x]) => Math.abs(x)));
 const cabinBeltW = Math.max(...cv.filter(([, y]) => y < 0.97).map(([x]) => Math.abs(x)));
 assert.ok(cabinBeltW - cabinTopW > 0.22, `heroCabin: tapered tumblehome (belt ${cabinBeltW.toFixed(3)} vs roof ${cabinTopW.toFixed(3)})`);
-assert.ok(cabinTopW < 0.54, `heroCabin: narrow roof edge (${cabinTopW.toFixed(3)})`);
+assert.ok(cabinTopW < 0.56, `heroCabin: narrow roof edge (${cabinTopW.toFixed(3)})`);
 
 const rearVertices = cv.filter(([, , z]) => z < -0.7);
 const bottomEdges = rearVertices.filter(([x, y]) => Math.abs(x) > 0.7 && y < 0.97);
@@ -150,7 +150,7 @@ for (let i = 0; i < uv.count; i++) {
 }
 assert.ok(vMax - vMin > 0.95, `heroReflection: vertical gradient spans the glass (${vMin.toFixed(2)}..${vMax.toFixed(2)})`);
 // every overlay vertex must sit 1.5-6 mm outside the matching rear-glass vertex (rearward and slightly up)
-const rearGlass = cv.filter(([, , z]) => z < -0.7);
+const rearGlass = cv.filter(([, , z]) => z < -0.6);
 let unmatched = 0;
 let wrongOffset = 0;
 for (const [x, y, z] of verts(refl)) {
@@ -287,13 +287,13 @@ const roofCount = checkCommon(roof, "heroRoof");
 const rv = verts(roof);
 const rb = bounds(rv);
 assert.ok(roofCount > 80, `heroRoof: lofted shell (verts=${roofCount})`);
-const roofRearW = Math.max(...rv.filter(([, , z]) => z < -0.78).map(([x]) => Math.abs(x)));
-const roofFrontW = Math.max(...rv.filter(([, , z]) => z > 0.25).map(([x]) => Math.abs(x)));
-assert.ok(roofRearW - roofFrontW > 0.04, `heroRoof: tapers toward windscreen header (${roofRearW.toFixed(3)} -> ${roofFrontW.toFixed(3)})`);
-// absolute car-space placement: must sit on the greenhouse top (y 1.37), not double-offset by a mesh position
-assert.ok(rb.minY > 1.32 && rb.maxY < 1.46 && rb.maxY - rb.minY > 0.06, `heroRoof: crowned shell at roof height (y ${rb.minY.toFixed(3)}..${rb.maxY.toFixed(3)})`);
-assert.ok(rb.minZ < cb.minZ + 0.6 && rb.minZ > -0.85 && rb.maxZ < 0.3, `heroRoof: spans glass tops in z (${rb.minZ.toFixed(3)}..${rb.maxZ.toFixed(3)})`);
-const glassTopW = Math.max(...cv.filter(([, y]) => y > 1.35).map(([x]) => Math.abs(x)));
+const roofRearW = Math.max(...rv.filter(([, , z]) => z < -0.68).map(([x]) => Math.abs(x)));
+const roofFrontW = Math.max(...rv.filter(([, , z]) => z > 0.19).map(([x]) => Math.abs(x)));
+assert.ok(roofRearW - roofFrontW > 0.02, `heroRoof: tapers toward windscreen header (${roofRearW.toFixed(3)} -> ${roofFrontW.toFixed(3)})`);
+// absolute car-space placement: must sit on the lowered greenhouse top (y ~1.31–1.38), not offset twice
+assert.ok(rb.minY > 1.29 && rb.maxY < 1.43 && rb.maxY - rb.minY > 0.06, `heroRoof: crowned shell at roof height (y ${rb.minY.toFixed(3)}..${rb.maxY.toFixed(3)})`);
+assert.ok(rb.minZ > -0.85 && rb.minZ < cb.minZ + 0.7 && rb.maxZ < 0.3, `heroRoof: spans glass tops in z (${rb.minZ.toFixed(3)}..${rb.maxZ.toFixed(3)})`);
+const glassTopW = Math.max(...cv.filter(([, y]) => y > 1.3).map(([x]) => Math.abs(x)));
 assert.ok(roofRearW >= glassTopW, `heroRoof: covers glass top edge (${roofRearW.toFixed(3)} >= ${glassTopW.toFixed(3)})`);
 const roofCol = roof.getAttribute("color");
 assert.ok(roofCol && roofCol.count === roofCount, "heroRoof: per-vertex shade attribute");

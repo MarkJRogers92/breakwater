@@ -413,6 +413,18 @@ Claude Sonnet pro the sky/city/shadow patches.
 - Remaining major cue: hull/roof/greenhouse silhouette still reads vintage rally coupe; next pass should
   target a lower, wider-shouldered modern coupe shape if matching the reference silhouette.
 
+## Round 28 — modern lower fastback greenhouse
+
+- `HERO_CABIN` lowered to 1.33, widened roof top to 0.54, more raked windscreen (zTF 0.14), longer
+  fastback rear glass (zBR −1.30 / zTR −0.64); roof shell lowered to y 1.302–1.384.
+- Removed roof-rail bars; round pillar tubes replaced by slim flat rounded panels (body-colour A/C and
+  thin black B), planted on the hull shoulder.
+- Cockpit headrests/seats/bench/dash moved to stay inside the tighter cabin; geometry tests updated
+  with exported `HERO_CABIN`.
+- Checks: geometry PASS, strict tsc PASS, typecheck PASS, 19/19 tests, native WebGPU smoke PASS,
+  evidence PASS with front + both locks. Hashes/notes in `evidence/r28/notes.md`.
+- Review `r28-silhouette` (Claude Sonnet pro) pending.
+
 ### Harbor slice — files and design
 - New: `index.html`, `src/style.css`, `src/main.ts`, `src/view/textures.ts` (procedural canvas textures: asphalt color/roughness, concrete, water, dusk sky, signs, checkers, puddles, chevrons, roundels), `src/view/track.ts` (road/shoulders/embankments from `HARBOR.samples` y/width, barriers with inner faces on rail points, markings, grid slots, puddles, Start/Finish gantry, Slingshot entry/exit gantries, painted chevrons), `src/view/cars.ts` (extruded hull, tinted greenhouse prism, pillars, aero, lights, wheels, roundels, clearcoat paint, contact shadow, hero headlight pool), `src/view/world.ts` (sky dome + PMREM environment from procedural equirect, FogExp2, lights/PCF shadow setup, quay, water, three cranes, freighter, instanced containers, warehouse, tanks, lighthouse, lamps/pools, distant silhouettes/rounded hills), `tests/harbor-harness.mjs`, `tests/harbor-smoke.mjs`, `tests/harbor-evidence.mjs`, `evidence/*.png`.
 - `src/main.ts`: `createRace(HARBOR, HERO_CAR, 1, { racerCount: 4 })`; input only from keyboard (`stepRace(race, input)`, no `aiPlayer`); fixed 120 Hz accumulator, max 8 steps/frame, frame dt clamp 0.1 s, backlog clamp, auto-pause + key release on blur/visibility hidden; damped low chase camera; HUD and start/pause/finish/fatal overlays; startup rejects anything other than active `WebGPUBackend` with a live device.
