@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit --strict --target ES2022 --module preserve --moduleResolution bundler --lib ES2022,DOM --allowImportingTsExtensions --verbatimModuleSyntax --erasableSyntaxOnly --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --skipLibCheck --types \"\" src/sim/index.ts tests/sim-api.test.ts tests/sim-core.test.ts tests/node-shims.d.ts"
+    "typecheck": "tsc --noEmit --strict --target ES2022 --module preserve --moduleResolution bundler --lib ES2022,DOM --allowImportingTsExtensions --verbatimModuleSyntax --erasableSyntaxOnly --noUnusedLocals --noUnusedParameters --noFallthroughCasesInSwitch --skipLibCheck src/main.ts src/sim/index.ts tests/sim-api.test.ts tests/sim-core.test.ts tests/node-shims.d.ts"
   },
   "keywords": [],
   "author": "",
