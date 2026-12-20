@@ -5,6 +5,7 @@ import { uv as uvNode } from "three/tsl";
 import { courseSampleAt, type Course, type TrackSample } from "../sim/course.ts";
 import {
   makeAsphaltTextures,
+  makeBarrierTexture,
   makeCheckerTexture,
   makeConcreteTexture,
   makeGridSlotTexture,
@@ -128,7 +129,7 @@ function dashedCentreLine(course: Course, material: THREE.Material): THREE.Mesh 
 }
 
 /** Barrier ribbon whose inner face sits exactly on HARBOR's rail points. */
-function barrierGeometry(course: Course, side: 1 | -1): THREE.BufferGeometry {
+export function barrierGeometry(course: Course, side: 1 | -1): THREE.BufferGeometry {
   const n = course.sampleCount;
   // lateral offset outside the rail, height above the road sample
   const profile: [number, number][] = [
@@ -142,14 +143,17 @@ function barrierGeometry(course: Course, side: 1 | -1): THREE.BufferGeometry {
   const pos: number[] = [];
   const uv: number[] = [];
   const idx: number[] = [];
-  for (let i = 0; i < n; i++) {
-    const s = course.samples[i];
+  const repeats = Math.round(course.length / 8);
+  // Duplicate the first profile with the final UV so the last segment doesn't interpolate backwards.
+  for (let i = 0; i <= n; i++) {
+    const s = course.samples[i % n];
     for (let p = 0; p < P; p++) {
       const lat = side * (s.halfWidth + profile[p][0]);
       pos.push(s.x + s.nx * lat, s.y + profile[p][1], s.z + s.nz * lat);
-      uv.push(p / (P - 1), s.s / 2.4);
+      uv.push(p / (P - 1), i * repeats / n);
     }
-    const next = (i + 1) % n;
+    if (i === n) break;
+    const next = i + 1;
     for (let p = 0; p < P - 1; p++) {
       const a = i * P + p;
       const b = next * P + p;
@@ -387,7 +391,7 @@ export function buildTrack(course: Course): HarborTrack {
   }
 
   // rails: barrier inner faces on HARBOR's left/right rail points, following sample elevation
-  const barrierMat = new THREE.MeshStandardNodeMaterial({ map: concrete, color: 0xb9b5ab, roughness: 0.78, metalness: 0.02, side: THREE.DoubleSide });
+  const barrierMat = new THREE.MeshStandardNodeMaterial({ map: makeBarrierTexture(), roughness: 0.78, metalness: 0.02, side: THREE.DoubleSide });
   for (const side of [-1, 1] as const) {
     const barrier = new THREE.Mesh(barrierGeometry(course, side), barrierMat);
     barrier.castShadow = true;

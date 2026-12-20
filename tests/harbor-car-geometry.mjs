@@ -196,10 +196,18 @@ let deckErr = 0;
 for (const [x, y, z] of hv) {
   if (z < -1.6 && z > -2.07 && Math.abs(x) < 0.66 && y > 0.85) deckErr = Math.max(deckErr, Math.abs(heroDeckY(x, z) - y));
 }
-// pillar feet (planted at heroDeckY − 15 mm in buildCar) must land on the body, below the old floating 0.965–0.98 m
-for (const [x, z] of [[0.765, 0.57], [0.765, -1.22], [0.782, -0.33]]) {
-  const y = heroDeckY(x, z);
-  assert.ok(y > 0.8 && y < 0.96, `heroDeckY: pillar foot on shoulder at x ${x}, z ${z} (y ${y.toFixed(3)})`);
+// No daylight under the glazing, including between the pillars. Check the actual loft lobes,
+// not just its height sampler (which clamps outside the shoulder).
+for (const z of new Set(hv.map(p => p[2]).filter(z => z >= -1.30 && z <= 0.60))) {
+  assert.ok(hv.some(([x, y, at]) => at === z && x >= 0.77 && y >= 0.945),
+    `heroHull: shoulder supports side glass at z=${z}`);
+}
+for (const [x, y, z] of cv.filter(([, y]) => y < 1)) {
+  assert.ok(heroDeckY(x, z) >= y, `heroHull: glass seated at ${x}, ${y}, ${z}`);
+}
+for (const end of [-1, 1]) {
+  assert.ok(hv.some(([x, y, z]) => end * z > 2.10 && x > 0.6 && y < 0.35),
+    `heroHull: bumper wraps down to undertray at end ${end}`);
 }
 assert.ok(deckErr < 1e-4, `heroDeckY: matches hull top vertices (max err ${deckErr.toExponential(2)})`);
 // R17: heroSideX reproduces the hull's own side vertices (rocker → shoulder), so decals can hug the body

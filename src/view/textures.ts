@@ -55,14 +55,14 @@ export function makeAsphaltTextures(): { map: THREE.CanvasTexture; roughnessMap:
       const wet = wetness(x, y);
       const grain = (rand() - 0.5) * 28;
       // wet asphalt darkens and loses visible aggregate; dry asphalt keeps its grain
-      const base = 50 - wet * 22 + grain * (0.8 - 0.5 * wet);
+      const base = 53 - wet * 25 + grain * (0.86 - 0.38 * wet);
       color.data[i] = Math.max(0, Math.min(255, base + 2));
       color.data[i + 1] = Math.max(0, Math.min(255, base + 3));
       color.data[i + 2] = Math.max(0, Math.min(255, base + 6 + wet * 4));
       color.data[i + 3] = 255;
       // R23: keep wet asphalt micro-glossy but not mirror-smooth; puddles carry the local sheen
       // (the broad electric-blue highlight came from the cool directional fill on low-roughness road).
-      const r = 220 - wet * 100 + (rand() - 0.5) * 16;
+      const r = 224 - wet * 112 + (rand() - 0.5) * 35;
       rough.data[i] = rough.data[i + 1] = rough.data[i + 2] = Math.max(112, Math.min(240, r));
       rough.data[i + 3] = 255;
     }
@@ -109,6 +109,96 @@ export function makeAsphaltTextures(): { map: THREE.CanvasTexture; roughnessMap:
     map: finish(canvas, { srgb: true, repeat: [1, 1] }),
     roughnessMap: finish(rCanvas, { repeat: [1, 1] }),
   };
+}
+
+/** Multiplicative steel atlas: long corrugated wall, then a pair of end doors. */
+export function makeContainerTexture(): THREE.CanvasTexture {
+  const { canvas, ctx } = canvas2d(1536, 512);
+  const rand = rng(0x5ea1);
+  const paint = ctx.createLinearGradient(0, 0, 0, 512);
+  paint.addColorStop(0, "#737373");
+  paint.addColorStop(0.07, "#ffffff");
+  paint.addColorStop(0.7, "#e6e4e2");
+  paint.addColorStop(1, "#96928b");
+  ctx.fillStyle = paint;
+  ctx.fillRect(0, 0, 1536, 512);
+  for (let x = 24; x < 1000; x += 38) {
+    ctx.fillStyle = "#0000004d";
+    ctx.fillRect(x, 23, 17, 464);
+    ctx.fillStyle = "#00000040";
+    ctx.fillRect(x, 23, 4, 464);
+    ctx.fillStyle = "#ffffffbb";
+    ctx.fillRect(x + 17, 23, 5, 464);
+  }
+  for (const x of [1040, 1280]) {
+    ctx.fillStyle = "#000000a0";
+    ctx.fillRect(x, 13, 6, 486);
+    for (let y = 42; y < 460; y += 82) {
+      ctx.fillStyle = "#00000042";
+      ctx.fillRect(x + 9, y, 225, 38);
+      ctx.fillStyle = "#ffffff99";
+      ctx.fillRect(x + 9, y + 38, 225, 5);
+    }
+    for (const bar of [x + 43, x + 184]) {
+      ctx.fillStyle = "#000000b0";
+      ctx.fillRect(bar - 4, 14, 20, 484);
+      ctx.fillStyle = "#fffcf5";
+      ctx.fillRect(bar, 16, 9, 480);
+      for (const y of [42, 247, 391, 452]) {
+        ctx.fillStyle = "#494949";
+        ctx.fillRect(bar - 7, y, 24, 15);
+      }
+    }
+  }
+  ctx.fillStyle = "#232327";
+  ctx.fillRect(1328, 72, 132, 54);
+  ctx.fillRect(55, 40, 132, 45);
+  ctx.font = "bold 19px monospace";
+  ctx.fillStyle = "#fff";
+  ctx.fillText("BWRU  420", 1341, 96);
+  ctx.fillText("22G1", 1341, 117);
+  ctx.fillText("MAX 30.4T", 67, 70);
+  for (let k = 0; k < 2400; k++) {
+    const x = rand() * 1536, y = rand() < 0.5 ? rand() * 25 : 482 - rand() * 34;
+    ctx.fillStyle = `rgba(68,36,16,${rand() * 0.32})`;
+    ctx.fillRect(x, y, 1 + rand() * 5, 2 + rand() ** 4 * 105);
+  }
+  return finish(canvas, { srgb: true });
+}
+
+/** U climbs the inner barrier to 0.5, crosses its cap, then drops down the service side. */
+export function makeBarrierTexture(): THREE.CanvasTexture {
+  const { canvas, ctx } = canvas2d(256, 1024);
+  const rand = rng(0x6ba4);
+  const stone = ctx.createLinearGradient(0, 0, 256, 0);
+  stone.addColorStop(0, "#373434");
+  stone.addColorStop(0.33, "#817c73");
+  stone.addColorStop(0.5, "#a5a098");
+  stone.addColorStop(0.51, "#bbb8b0");
+  stone.addColorStop(1, "#595456");
+  ctx.fillStyle = stone;
+  ctx.fillRect(0, 0, 256, 1024);
+  ctx.fillStyle = "#252830";
+  ctx.fillRect(92, 0, 32, 1024);
+  for (let y = 0; y < 1024; y += 256) {
+    ctx.fillStyle = "#df912d";
+    ctx.fillRect(96, y, 26, 126);
+    ctx.fillStyle = "#f7d9a8";
+    ctx.fillRect(96, y + 130, 26, 9);
+    ctx.fillStyle = "#211e1f";
+    ctx.fillRect(0, y, 256, 4);
+    ctx.fillStyle = "#ffffff38";
+    ctx.fillRect(0, y + 4, 256, 3);
+    for (const at of [y + 19, y + 240]) {
+      ctx.fillStyle = "#342e2d";
+      ctx.fillRect(65, at, 6, 6);
+    }
+  }
+  for (let i = 0; i < 9000; i++) {
+    ctx.fillStyle = rand() < 0.4 ? "#efe9d61a" : "#19181c30";
+    ctx.fillRect(rand() * 256, rand() * 1024, 1 + rand() * 3, 1 + rand() ** 4 * 16);
+  }
+  return finish(canvas, { srgb: true });
 }
 
 export function makeConcreteTexture(): THREE.CanvasTexture {
@@ -268,7 +358,7 @@ export function makeSkyTexture(sunDirection: THREE.Vector3): THREE.CanvasTexture
     const cos = Math.cos(elevation);
     const aboveGround = smooth(-0.29, 0, elevation);
     const violet = aboveGround * (1 - smooth(0.11, 1.2, elevation));
-    const horizon = aboveGround * (1 - smooth(0.015, 0.43, elevation));
+    const horizon = aboveGround * (1 - smooth(0.015, 0.39, elevation));
     const glowLow = aboveGround * (1 - smooth(0, 0.22, elevation));
     const haze = 0.26 * (1 - smooth(0, 0.054, Math.abs(elevation)));
     const poleFade = 1 - smooth(1.28, 1.52, Math.abs(elevation));
@@ -297,9 +387,9 @@ export function makeSkyTexture(sunDirection: THREE.Vector3): THREE.CanvasTexture
       const warm = half * half;
       // R18: warmer, brighter low horizon all round so dusk survives with the sun off-camera
       // R19: low salmon-orange glow band (stronger toward the sun) and a warm haze target
-      let r = 8 + 60 * violet + (112 + 92 * warm) * horizon + (28 + 52 * warm) * glowLow;
-      let g = 14 + 44 * violet + (84 + 56 * warm) * horizon + (4 + 34 * warm) * glowLow;
-      let b = 22 + zenithBlue + 64 * violet + (62 - 36 * warm) * horizon - (22 + 10 * warm) * glowLow;
+      let r = 8 + 39 * violet + (128 + 92 * warm) * horizon + (68 + 28 * warm) * glowLow;
+      let g = 14 + 46 * violet + (71 + 50 * warm) * horizon + (24 + 22 * warm) * glowLow;
+      let b = 22 + zenithBlue + 83 * violet + (49 - 30 * warm) * horizon - (43 + 14 * warm) * glowLow;
       r += (206 - r) * haze;
       g += (146 - g) * haze;
       b += (132 - b) * haze;
@@ -327,15 +417,15 @@ export function makeSkyTexture(sunDirection: THREE.Vector3): THREE.CanvasTexture
         // low sky) and a muted violet core, with the deck opacity capping overall contrast
         // R20: wider edge ramp and ~45 % weaker rims, biased to low/sun-side cloud, so whole loops are no
         // longer traced in bright outlines (R19 review: lava-lamp marbling in the upper sky)
-        const edge = smooth(deck.threshold, deck.threshold + 0.13, density);
+        const edge = smooth(deck.threshold - 0.065, deck.threshold + 0.18, density);
         const cover = deck.alpha * edge;
         const body = smooth(deck.threshold + 0.06, deck.threshold + 0.26, density);
-        const rim = edge * (1 - body);
+        const rim = edge * (1 - body) * smooth(0.02, 0.25, noise(u, v) - noise(u, v + 0.27));
         const shade = 1 - body;
         const rimLit = (0.35 + 0.65 * warm) * (0.25 + 0.75 * cloudWarmth);
-        r += (80 + 22 * shade + 82 * rimLit * rim - r) * cover;
-        g += (66 + 17 * shade + 50 * rimLit * rim - g) * cover;
-        b += (96 + 13 * shade + 22 * rimLit * rim - b) * cover;
+        r += (65 + 46 * shade + 116 * rimLit * rim - r) * cover;
+        g += (61 + 19 * shade + 60 * rimLit * rim - g) * cover;
+        b += (95 + 11 * shade + 18 * rimLit * rim - b) * cover;
       }
 
       const grain = (dither() - 0.5) * 1.8 * poleFade;
@@ -387,6 +477,85 @@ export function makeShadowBlobTexture(width: number, length: number, trackX: num
   const tex = finish(canvas);
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;
+}
+
+/** Broken streaks of tail light on the same graded surface as the tyre contact shadow. */
+export function makeTailSpillTexture(width: number, length: number): THREE.CanvasTexture {
+  const { canvas, ctx } = canvas2d(256, 768);
+  const rand = rng(0x1a4d);
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < 200; row++) {
+      const z = length / 2 - row * length / canvas.height;
+      // Start under the bumper, peak just behind the tips and feather into the lane.
+      const t = Math.max(0, z - 2.19);
+      const fade = THREE.MathUtils.smoothstep(z, 1.8, 2.19) * (1 - THREE.MathUtils.smoothstep(t, 0, 1.56));
+      const x = canvas.width * (0.5 + (side * 0.49 + (rand() - 0.5) * 0.18) / width);
+      const r = 14 + rand() * 17 + 12 * t;
+      const g = ctx.createLinearGradient(x - r, 0, x + r, 0);
+      g.addColorStop(0, "#ff180000");
+      g.addColorStop(0.5, "#ff240e");
+      g.addColorStop(1, "#ff180000");
+      ctx.globalAlpha = fade * (0.28 + 0.64 * rand() ** 2);
+      ctx.fillStyle = g;
+      ctx.fillRect(x - r, row, 2 * r, 1);
+    }
+  }
+  const tex = finish(canvas, { srgb: true });
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+export function makePlateTexture(number: string): THREE.CanvasTexture {
+  const { canvas, ctx } = canvas2d(384, 112);
+  ctx.fillStyle = "#11151d";
+  ctx.fillRect(0, 0, 384, 112);
+  ctx.strokeStyle = "#848381";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(6, 6, 372, 100);
+  ctx.fillStyle = "#efb750";
+  ctx.fillRect(14, 14, 28, 84);
+  ctx.font = "bold 84px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#f6eddb";
+  ctx.fillText(`BW ${number}`, 204, 86);
+  return finish(canvas, { srgb: true });
+}
+
+/** Shared embossing and machining, baked once rather than adding geometry to each wheel. */
+export function makeWheelFaceTexture(rotor: boolean): THREE.CanvasTexture {
+  const { canvas, ctx } = canvas2d(512, 512);
+  ctx.translate(256, 256);
+  ctx.fillStyle = "#dedede";
+  ctx.fillRect(-256, -256, 512, 512);
+  for (const r of rotor ? [120, 128, 181, 229, 248] : [189, 197, 238, 246]) {
+    ctx.strokeStyle = "#797979";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const count = rotor ? 24 : 80;
+  for (let i = 0; i < count; i++) {
+    ctx.rotate(Math.PI * 2 / count);
+    if (rotor) {
+      ctx.fillStyle = "#323234";
+      for (const r of [156, 201, 224]) {
+        ctx.beginPath();
+        ctx.arc((r - 190) * 0.45, r, 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = "#a2a2a2";
+      ctx.fillRect(0, 243, 5, 14);
+      if (i % 40 === 0) {
+        ctx.textAlign = "center";
+        ctx.font = "bold 21px sans-serif";
+        ctx.fillStyle = "#777777";
+        ctx.fillText("B W   /   R", 0, -207);
+      }
+    }
+  }
+  return finish(canvas, { srgb: true });
 }
 
 /** Tyre rubber wrapped around the wheel: lateral tread blocks, circumferential grooves and dusty shoulders. */
@@ -675,7 +844,7 @@ export function makeGlassReflectionTexture(): THREE.CanvasTexture {
   const W = 128;
   const H = 128;
   const { canvas, ctx } = canvas2d(W, H);
-  // v=0 is the top of the glass (near the roof), v=1 the bottom edge (near the deck).
+  // Top of the canvas maps to the roof edge.
   const g = ctx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, "rgba(36,60,92,0.58)");
   g.addColorStop(0.34, "rgba(72,94,126,0.5)");
@@ -708,6 +877,9 @@ export function makeGlassReflectionTexture(): THREE.CanvasTexture {
   warmth.addColorStop(1, "rgba(255,224,190,0)");
   ctx.fillStyle = warmth;
   ctx.fillRect(0, 0, W, H);
+  // Thin heated-screen traces break up the uninterrupted sky band.
+  ctx.fillStyle = "rgba(31,26,32,0.45)";
+  for (let y = 15; y < 120; y += 10) ctx.fillRect(5, y, W - 10, 0.8);
   const tex = finish(canvas, { srgb: true });
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   return tex;

@@ -21,7 +21,10 @@ import {
 } from "three/tsl";
 import { courseSampleAt, type Course, type TrackSample } from "../sim/course.ts";
 import type { RaceSnapshot } from "../sim/race.ts";
-import { makeGlassReflectionTexture, makeLightPoolTexture, makeNumberTexture, makeShadowBlobTexture, makeTyreTexture } from "./textures.ts";
+import {
+  makeGlassReflectionTexture, makeLightPoolTexture, makeNumberTexture, makePlateTexture,
+  makeShadowBlobTexture, makeTailSpillTexture, makeTyreTexture, makeWheelFaceTexture,
+} from "./textures.ts";
 
 interface TeamSpec {
   color: number;
@@ -48,7 +51,7 @@ export const HERO_WHEEL_FIT = {
   frontX: 0.68, rearX: 0.72, backX: 0.325, cutRadius: 0.412, lipRadius: 0.405,
 } as const;
 const SHADOW_WIDTH = 3.0;
-const SHADOW_LENGTH = 5.2;
+const SHADOW_LENGTH = 7.6;
 
 export interface CarVisual {
   root: THREE.Group;
@@ -56,6 +59,7 @@ export interface CarVisual {
   steerPivots: THREE.Object3D[];
   spins: THREE.Object3D[];
   tailMat: THREE.MeshStandardNodeMaterial;
+  spillMat: THREE.MeshBasicNodeMaterial;
   wheelAngle: number;
   steerAngle: number;
 }
@@ -129,34 +133,34 @@ function keyLerp(keys: readonly (readonly [number, number])[], z: number): numbe
  * rivals' flat extruded slab. Keeps the same footprint, wheel stations and rear lamp/fascia envelope.
  */
 const HERO_TOP_KEYS: readonly (readonly [number, number])[] = [
-  [-2.145, 0.865], [-2.06, 0.885], [-1.9, 0.93], [-1.7, 0.965], [-1.4, 0.995], [-1.1, 1.01],
-  [-0.7, 1.017], [-0.2, 1.012], [0.2, 0.995], [0.6, 0.975], [1.05, 0.935], [1.5, 0.878],
-  [1.85, 0.82], [2.05, 0.77], [2.13, 0.735], [2.16, 0.70],
+  [-2.145, 0.865], [-2.06, 0.885], [-1.9, 0.93], [-1.7, 0.965], [-1.4, 1.009], [-1.1, 1.014],
+  [-0.7, 1.009], [-0.2, 1.002], [0.2, 0.998], [0.6, 0.995], [1.05, 0.965], [1.5, 0.92],
+  [1.85, 0.85], [2.05, 0.795], [2.13, 0.76], [2.16, 0.72],
 ];
 const HERO_BOTTOM_KEYS: readonly (readonly [number, number])[] = [
-  [-2.145, 0.585], [-2.06, 0.5], [-1.97, 0.405], [-1.85, 0.355], [-1.65, 0.315], [-1.0, 0.3],
-  [0, 0.295], [1.0, 0.3], [1.75, 0.315], [1.95, 0.35], [2.08, 0.41], [2.16, 0.47],
+  [-2.145, 0.337], [-2.11, 0.305], [-1.65, 0.296], [-1.0, 0.29],
+  [0, 0.285], [1.0, 0.29], [1.75, 0.296], [2.12, 0.302], [2.16, 0.332],
 ];
 // half cross-section from bottom centre to top centre: [x fraction of half-width, y fraction of height].
 // Extra points around y≈0.6–0.74 form a door character line under the shoulder (no longer a plain wall).
 const HERO_SECTION: readonly (readonly [number, number])[] = [
-  [0.0, 0.0], [0.55, 0.0], [0.86, 0.05], [0.97, 0.2], [1.0, 0.46],
-  [0.978, 0.6], [0.952, 0.66], [0.982, 0.74], [0.955, 0.83], [0.87, 0.905],
-  [0.54, 0.955], [0.0, 1.0],
+  [0.0, 0.0], [0.55, 0.0], [0.92, 0.035], [0.985, 0.12], [1.0, 0.46],
+  [0.984, 0.61], [0.976, 0.68], [0.998, 0.75], [0.992, 0.885], [0.967, 0.94],
+  [0.54, 0.98], [0.0, 1.0],
 ];
 
 /** Hero hull half-width at station z: coupe plan with rear haunches, door waist and narrower nose. */
 function heroHalfWidth(z: number): number {
-  const haunch = 1 + 0.10 * Math.exp(-((z + 1.32) ** 2) / (2 * 0.6 ** 2));
-  const waist = 1 - 0.03 * Math.exp(-((z - 0.05) ** 2) / (2 * 0.7 ** 2)) - 0.025 * Math.exp(-((z - 1.25) ** 2) / (2 * 0.55 ** 2));
-  return 0.81 * (1 - 0.115 * THREE.MathUtils.smoothstep(Math.abs(z), 1.38, 2.14)) * haunch * waist;
+  const haunch = 0.092 * Math.exp(-((z + 1.32) ** 2) / (2 * 0.49 ** 2));
+  const fender = 0.037 * Math.exp(-((z - 1.26) ** 2) / (2 * 0.42 ** 2));
+  return (0.81 + haunch + fender) * (1 - 0.115 * THREE.MathUtils.smoothstep(Math.abs(z), 1.55, 2.14));
 }
 
 /** Sculpted rear shoulder: upper body tucks in over the haunch while the lower flank stays wide. */
 function heroShoulderTuck(yFrac: number, z: number): number {
-  const upper = THREE.MathUtils.smoothstep(yFrac, 0.55, 0.95);
-  const quarter = Math.exp(-((z + 1.15) ** 2) / (2 * 0.55 ** 2));
-  return 1 - 0.085 * upper * quarter;
+  const upper = THREE.MathUtils.smoothstep(yFrac, 0.72, 0.94);
+  const quarter = Math.exp(-((z + 1.32) ** 2) / (2 * 0.45 ** 2));
+  return 1 - 0.063 * upper * quarter;
 }
 
 /** Height of the hero hull's crowned top surface at (x, z), following the same section as the loft. */
@@ -188,8 +192,7 @@ export function heroSideX(y: number, z: number): number {
     const [x1, y1] = HERO_SECTION[i + 1];
     if (f <= y1 && y1 > y0) {
       const t = (f - y0) / (y1 - y0);
-      const yf = y0 + (y1 - y0) * t;
-      return (x0 + (x1 - x0) * t) * W * heroShoulderTuck(yf, z);
+      return W * THREE.MathUtils.lerp(x0 * heroShoulderTuck(y0, z), x1 * heroShoulderTuck(y1, z), t);
     }
   }
   return 0;
@@ -298,8 +301,8 @@ export function heroHullGeometry(): THREE.BufferGeometry {
   const bottomKeys = HERO_BOTTOM_KEYS;
   const section = HERO_SECTION;
   const stations = [
-    -2.145, -2.11, -2.06, -1.99, -1.9, -1.78, -1.62, -1.45, -1.26, -1.05, -0.78,
-    -0.48, -0.15, 0.2, 0.55, 0.9, 1.22, 1.55, 1.82, 2.02, 2.12, 2.16,
+    -2.145, -2.11, -2.06, -1.99, -1.9, -1.78, -1.62, -1.45, -1.3, -1.26, -1.05, -0.78,
+    -0.48, -0.15, 0.2, 0.6, 0.9, 1.22, 1.55, 1.82, 2.02, 2.12, 2.16,
   ];
   const N = section.length * 2 - 2; // 22 ring points (centres shared)
   const pos: number[] = [];
@@ -637,7 +640,7 @@ function makeWheel(side: 1 | -1, shared: Shared): { pivot: THREE.Group; spin: TH
   tire.castShadow = true;
   spin.add(tire);
   // Matte sidewall ring on the outer face so the tyre reads as rubber, not a dark block.
-  const sidewallGeo = new THREE.RingGeometry(WHEEL_RADIUS * 0.63, WHEEL_RADIUS * 0.985, 32);
+  const sidewallGeo = new THREE.RingGeometry(0.246, WHEEL_RADIUS * 0.985, 48);
   const sidewall = new THREE.Mesh(sidewallGeo, shared.sidewall);
   sidewall.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
   sidewall.position.x = side * 0.1365;
@@ -708,7 +711,7 @@ interface Shared {
   heroRoof: THREE.BufferGeometry;
   wing: THREE.BufferGeometry;
   heroDucktail: THREE.BufferGeometry;
-  heroValance: THREE.BufferGeometry;
+  spillTex: THREE.Texture;
   roundelR: THREE.BufferGeometry;
   roundelL: THREE.BufferGeometry;
   grilleGeo: THREE.BufferGeometry;
@@ -727,13 +730,9 @@ interface Shared {
 
 function makeShared(): Shared {
   const black = new THREE.MeshStandardNodeMaterial({ color: 0x0c0e11, roughness: 0.62, metalness: 0.12 });
-  const spokeGeo = new RoundedBoxGeometry(0.016, 0.424, 0.025, 1, 0.006);
-  const brakeDiscGeo = new THREE.CylinderGeometry(0.172, 0.172, 0.005, 40);
+  const spokeGeo = new RoundedBoxGeometry(0.016, 0.498, 0.034, 1, 0.007);
+  const brakeDiscGeo = new THREE.CylinderGeometry(0.203, 0.203, 0.005, 40);
   brakeDiscGeo.rotateZ(Math.PI / 2);
-  // Valance pose baked into car space so it samples the same spray field as the hull; white vertex
-  // colours because the shell paint is vertexColors.
-  const heroValance = new RoundedBoxGeometry(1.5, 0.24, 0.26, 3, 0.065).rotateX(0.17).translate(0, 0.5, -2.06);
-  heroValance.setAttribute("color", new THREE.BufferAttribute(new Float32Array(heroValance.getAttribute("position").count * 3).fill(1), 3));
   return {
     glass: new THREE.MeshPhysicalNodeMaterial({
       color: 0x152430,
@@ -765,7 +764,7 @@ function makeShared(): Shared {
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      opacity: 0.36,
+      opacity: 0.24,
       toneMapped: true,
     }),
     mirrorGlass: new THREE.MeshPhysicalNodeMaterial({
@@ -785,14 +784,14 @@ function makeShared(): Shared {
     fascia: new THREE.MeshStandardNodeMaterial({ color: 0x282631, roughness: 0.41, metalness: 0.22 }),
     black,
     tire: new THREE.MeshStandardNodeMaterial({ color: 0xffffff, map: makeTyreTexture(), roughness: 0.9, metalness: 0.0 }),
-    sidewall: new THREE.MeshStandardNodeMaterial({ color: 0x23262a, roughness: 0.84, metalness: 0.0 }),
+    sidewall: new THREE.MeshStandardNodeMaterial({ color: 0x303238, map: makeWheelFaceTexture(false), roughness: 0.84 }),
     rim: new THREE.MeshStandardNodeMaterial({ color: 0x747c89, roughness: 0.27, metalness: 0.9, envMapIntensity: 1.35 }),
     darkMetal: new THREE.MeshStandardNodeMaterial({ color: 0x1b1e22, roughness: 0.42, metalness: 0.8 }),
     headlight: new THREE.MeshStandardNodeMaterial({ color: 0xfff0d8, emissive: 0xffd9a8, emissiveIntensity: 2.6, roughness: 0.3, metalness: 0.15 }),
     accentChrome: new THREE.MeshStandardNodeMaterial({ color: 0xe9e4d6, roughness: 0.22, metalness: 0.85 }),
-    rimGeo: new THREE.TorusGeometry(0.218, 0.012, 8, 48).rotateY(Math.PI / 2),
+    rimGeo: new THREE.TorusGeometry(0.244, 0.014, 8, 48).rotateY(Math.PI / 2),
     hubGeo: new THREE.CylinderGeometry(0.052, 0.052, 0.022, 24).rotateZ(Math.PI / 2),
-    brakeSteel: new THREE.MeshStandardNodeMaterial({ color: 0x555963, metalness: 0.65, roughness: 0.53 }),
+    brakeSteel: new THREE.MeshStandardNodeMaterial({ color: 0x656975, map: makeWheelFaceTexture(true), metalness: 0.65, roughness: 0.53 }),
     spokeGeo,
     brakeDiscGeo,
     hull: hullGeometry(),
@@ -806,19 +805,19 @@ function makeShared(): Shared {
     heroRoof: heroRoofGeometry(),
     wing: new RoundedBoxGeometry(1.72, 0.065, 0.36, 2, 0.03),
     heroDucktail: heroDucktailGeometry(),
-    heroValance,
+    spillTex: makeTailSpillTexture(SHADOW_WIDTH, SHADOW_LENGTH),
     roundelR: heroSideDecalGeometry(1, -0.14, 0.66, 0.44),
     roundelL: heroSideDecalGeometry(-1, -0.14, 0.66, 0.44),
     // R26 GT-style fascia: wide black grille with a dark frame and paired side intakes.
-    grilleSurroundGeo: new RoundedBoxGeometry(0.82, 0.24, 0.05, 2, 0.032),
-    grilleGeo: new RoundedBoxGeometry(0.74, 0.19, 0.065, 2, 0.028),
-    intakeGeo: new RoundedBoxGeometry(0.14, 0.16, 0.06, 2, 0.022),
-    headlightHousingGeo: new RoundedBoxGeometry(0.36, 0.05, 0.06, 2, 0.018),
-    headlightLensGeo: new RoundedBoxGeometry(0.3, 0.032, 0.045, 2, 0.014),
+    grilleSurroundGeo: new RoundedBoxGeometry(0.82, 0.31, 0.07, 2, 0.032),
+    grilleGeo: new RoundedBoxGeometry(0.76, 0.257, 0.065, 2, 0.028),
+    intakeGeo: new RoundedBoxGeometry(0.18, 0.195, 0.086, 2, 0.022),
+    headlightHousingGeo: new RoundedBoxGeometry(0.372, 0.09, 0.146, 2, 0.026),
+    headlightLensGeo: new RoundedBoxGeometry(0.312, 0.023, 0.105, 2, 0.011),
     // R26 quad round tail lamps: dark backing, glowing ring and centre.
-    tailBackGeo: new THREE.CircleGeometry(0.068, 24).rotateY(Math.PI),
-    tailRingGeo: new THREE.TorusGeometry(0.06, 0.018, 8, 28),
-    tailCoreGeo: new THREE.CircleGeometry(0.026, 18).rotateY(Math.PI),
+    tailBackGeo: new THREE.CylinderGeometry(0.098, 0.098, 0.034, 40).rotateX(Math.PI / 2),
+    tailRingGeo: new THREE.TorusGeometry(0.07, 0.014, 10, 48),
+    tailCoreGeo: new THREE.CircleGeometry(0.034, 32).rotateY(Math.PI),
     wells: heroWheelArchGeometry(),
     wellLiner: new THREE.MeshStandardNodeMaterial({ color: 0x101216, roughness: 0.96 }),
     shadow: new THREE.MeshBasicNodeMaterial({
@@ -838,7 +837,7 @@ function makeShared(): Shared {
  * - hood, door and trunk shut-lines as thin dark, rougher grooves, AA-faded by fwidth;
  * - road spray/grime on the rockers behind each axle and across the rear valance;
  * - broad panel-scale roughness drift, a sharper clean upper clearcoat.
- * Only meshes whose vertices are already in car space (hull, roof, ducktail, valance) may use it.
+ * Only meshes whose vertices are already in car space (hull, roof, ducktail, flares) may use it.
  */
 export const HERO_PAINT = {
   roughness: 0.34,
@@ -864,12 +863,13 @@ function applyHeroPaintNodes(mat: THREE.MeshPhysicalNodeMaterial, accentHex: num
   // painted accent stripes
   const hood = fill(max(ax.sub(0.17), abs(z.sub(1.25)).sub(0.58))).mul(smoothstep(0.76, 0.79, y));
   const roof = fill(max(ax.sub(0.18), abs(z.add(0.27)).sub(0.48))).mul(smoothstep(1.3, 1.32, y));
-  const stripe = max(hood, roof);
+  const deck = fill(max(ax.sub(0.18), abs(z.add(1.72)).sub(0.46))).mul(smoothstep(0.82, 0.854, y));
+  const stripe = max(max(hood, roof), deck);
   // R26 GT-style hood vents and front-fender gills, recessed dark in the paint nodes (no floating boxes).
   const ventSlit = (xc: number) => fill(max(abs(ax.sub(xc).add(z.sub(1.35).mul(0.14))).sub(0.022), abs(z.sub(1.35)).sub(0.16)));
   const hoodVent = max(ventSlit(0.26), ventSlit(0.36)).mul(smoothstep(0.72, 0.78, y));
   const sideSlit = (zc: number) => fill(max(abs(z.sub(zc).add(y.sub(0.64).mul(0.3))).sub(0.016), abs(y.sub(0.64)).sub(0.085)));
-  const sideVent = max(max(sideSlit(0.79), sideSlit(0.825)), sideSlit(0.86)).mul(smoothstep(0.66, 0.72, ax));
+  const sideVent = max(max(sideSlit(0.73), sideSlit(0.77)), sideSlit(0.81)).mul(smoothstep(0.66, 0.72, ax));
   const vents = max(hoodVent, sideVent);
   const { r, g, b } = new THREE.Color(accentHex);
   const accent = uniform(new THREE.Vector3(r, g, b));
@@ -929,7 +929,7 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
     envMapIntensity: hero ? 1.08 : 1.22,
     vertexColors: hero,
   });
-  // Car-space lofts (hull, roof, ducktail, valance) get the stripe/seam/grime shell paint; struts,
+  // Car-space lofts (hull, roof, ducktail, flares) get the stripe/seam/grime shell paint; struts,
   // mirrors and the tail fascia have local-space vertices and keep the plain body paint.
   const shellMat = hero ? bodyMat.clone() : bodyMat;
   if (hero) applyHeroPaintNodes(shellMat, team.accent);
@@ -943,11 +943,19 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
   });
 
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(SHADOW_WIDTH, SHADOW_LENGTH, 4, 6).rotateX(-Math.PI / 2),
+    new THREE.PlaneGeometry(SHADOW_WIDTH, SHADOW_LENGTH, 4, 10).rotateX(-Math.PI / 2),
     shared.shadow,
   );
   shadow.renderOrder = 1;
   shadow.frustumCulled = false;
+  const spillMat = new THREE.MeshBasicNodeMaterial({
+    map: shared.spillTex, blending: THREE.AdditiveBlending, transparent: true,
+    depthWrite: false, toneMapped: false, opacity: 0.38,
+  });
+  const spill = new THREE.Mesh(shadow.geometry, spillMat);
+  spill.renderOrder = 2;
+  spill.frustumCulled = false;
+  shadow.add(spill);
 
   // Only the hull is clipped. The lip, roof and rear trim still use the intact shell paint.
   const hullMat = shellMat.clone();
@@ -1025,47 +1033,21 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
   // racing stripes are painted into the shell (applyHeroPaintNodes) — the old box slabs floated
   // above the crowned roof (underside y 1.425 above the roof crown at its front edge)
 
-  // aero: splitter, side skirts, diffuser, wing
-  // Lofted body: splitter fits inside the narrower nose and the skirts tuck under the rocker
-  // (the old 1.76 m splitter / x 0.865 skirts stood ~10–17 cm proud of the lofted body).
-  const splitter = new THREE.Mesh(new THREE.BoxGeometry(hero ? 1.36 : 1.76, 0.05, hero ? 0.34 : 0.46), shared.black);
-  splitter.position.set(0, 0.29, hero ? 1.98 : 2.04);
+  const splitter = new THREE.Mesh(new RoundedBoxGeometry(1.49, 0.052, 0.32, 2, 0.024), shared.black);
+  splitter.position.set(0, 0.286, 2.046);
   splitter.castShadow = true;
   root.add(splitter);
   for (const side of [-1, 1] as const) {
     // Stop short of the arch mouths at rocker height.
-    const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.15, 1.74), shared.black);
-    skirt.position.set(side * (hero ? 0.735 : 0.865), 0.36, hero ? -0.04 : 0.0);
+    const skirt = new THREE.Mesh(new RoundedBoxGeometry(0.14, 0.084, 1.74, 2, 0.02), shared.darkMetal);
+    skirt.position.set(side * 0.755, 0.3, -0.04);
     root.add(skirt);
   }
-  // Hero: painted lower valance wrapping into the tail panel, with a narrower recessed dark insert.
-  // Rivals keep the black diffuser slab.
-  const diffuser = new THREE.Mesh(
-    hero ? shared.heroValance : new RoundedBoxGeometry(1.60, 0.126, 0.37, 2, 0.035),
-    hero ? shellMat : shared.black,
-  );
-  if (!hero) {
-    diffuser.position.set(0, 0.354, -2.015);
-    diffuser.rotation.x = 0.13;
-  }
+  // The painted bumper is part of the loft. Only the lower exhaust surround projects from it.
+  const diffuser = new THREE.Mesh(new RoundedBoxGeometry(1.405, 0.184, 0.25, 3, 0.051), shared.black);
+  diffuser.position.set(0, 0.366, -2.04);
   diffuser.castShadow = true;
   root.add(diffuser);
-  if (hero) {
-    // Dark undertray tucked up and forward behind the valance lip: reads as shadow under the bumper,
-    // not a plate hanging below it. No exposed diffuser vanes on the hero.
-    const insert = new THREE.Mesh(new RoundedBoxGeometry(1.3, 0.06, 0.3, 2, 0.025), shared.black);
-    insert.position.set(0, 0.40, -1.97);
-    insert.rotation.x = 0.17;
-    root.add(insert);
-  } else {
-    const vaneGeo = new THREE.BoxGeometry(0.027, 0.12, 0.28);
-    for (const x of [-0.53, 0, 0.53]) {
-      const vane = new THREE.Mesh(vaneGeo, shared.fascia);
-      vane.position.set(x, 0.303, -2.075);
-      vane.rotation.x = diffuser.rotation.x;
-      root.add(vane);
-    }
-  }
   if (hero) {
     // Hero: integrated ducktail grown out of the trunk lid (car-space geometry, no posts or endplates).
     const ducktail = new THREE.Mesh(shared.heroDucktail, shellMat);
@@ -1090,15 +1072,25 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
 
   // R26 GT-style front: wide black grille in a dark surround plus paired corner intakes.
   const grilleSurround = new THREE.Mesh(shared.grilleSurroundGeo, shared.darkMetal);
-  grilleSurround.position.set(0, 0.535, 2.12);
+  grilleSurround.position.set(0, 0.51, 2.143);
   root.add(grilleSurround);
   const grille = new THREE.Mesh(shared.grilleGeo, shared.black);
-  grille.position.set(0, 0.535, 2.145);
+  grille.position.set(0, 0.51, 2.156);
   root.add(grille);
-  // Hero tail panel is painted body colour so the lamps sit in bodywork; rivals keep the trim band.
-  const fascia = new THREE.Mesh(new RoundedBoxGeometry(1.49, 0.175, 0.10, 2, 0.044), hero ? bodyMat : shared.fascia);
-  fascia.position.set(0, 0.738, -2.123);
-  root.add(fascia);
+  const blade = new THREE.BoxGeometry(0.71, 0.012, 0.015);
+  for (const y of [0.438, 0.488, 0.538, 0.588]) {
+    const slat = new THREE.Mesh(blade, shared.fascia);
+    slat.position.set(0, y, 2.19);
+    root.add(slat);
+  }
+  const fascia = new THREE.Mesh(new RoundedBoxGeometry(1.419, 0.213, 0.075, 3, 0.035), shared.darkMetal);
+  fascia.position.set(0, 0.72, -2.124);
+  const plinth = new THREE.Mesh(new RoundedBoxGeometry(0.508, 0.166, 0.054, 2, 0.019), shared.black);
+  plinth.position.set(0, 0.536, -2.135);
+  const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.427, 0.125).rotateY(Math.PI),
+    new THREE.MeshBasicNodeMaterial({ map: makePlateTexture(team.number) }));
+  plate.position.set(0, 0.536, -2.164);
+  root.add(fascia, plinth, plate);
   for (const side of [-1, 1] as const) {
     if (hero) {
       // Aero door mirror: ellipsoid pod on a short body-colour stalk, dark elliptical glass on its back.
@@ -1123,44 +1115,42 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
     }
 
     const intake = new THREE.Mesh(shared.intakeGeo, shared.black);
-    intake.position.set(side * 0.59, 0.49, 2.1);
-    intake.rotation.y = side * 0.32;
+    intake.position.set(side * 0.552, 0.465, 2.138);
+    intake.rotation.y = side * 0.14;
     root.add(intake);
     // Swept slim headlamp hugging the hood/fender crown: dark housing and bright lens, angled back/out.
-    const hlY = heroDeckY(side * 0.5, 2.08);
+    const hlY = heroDeckY(side * 0.5, 2.12);
     const housing = new THREE.Mesh(shared.headlightHousingGeo, shared.black);
-    housing.position.set(side * 0.5, hlY + 0.006, 2.08);
-    housing.rotation.y = side * 0.26;
-    housing.rotation.z = side * 0.1;
+    housing.position.set(side * 0.492, hlY - 0.034, 2.109);
+    housing.rotation.y = side * 0.16;
+    housing.rotation.z = side * 0.13;
     root.add(housing);
     const lamp = new THREE.Mesh(shared.headlightLensGeo, shared.headlight);
-    lamp.position.set(side * 0.5, hlY + 0.03, 2.084);
-    lamp.rotation.y = side * 0.26;
-    lamp.rotation.z = side * 0.1;
+    lamp.position.set(side * 0.492, hlY - 0.012, 2.135);
+    lamp.rotation.copy(housing.rotation);
     root.add(lamp);
 
-    // R26: four round tail lamps (two per side) — dark back, bright ring and core.
-    for (const ox of [0.36, 0.55] as const) {
+    // Stagger the lens sizes and leave a shadow gap around each illuminated ring.
+    for (const ox of [0.354, 0.566] as const) {
       const lx = side * ox;
+      const scale = ox < 0.5 ? 0.82 : 1;
       const back = new THREE.Mesh(shared.tailBackGeo, shared.black);
-      back.position.set(lx, 0.755, -2.176);
-      root.add(back);
+      back.position.set(lx, 0.721, -2.166);
       const ring = new THREE.Mesh(shared.tailRingGeo, tailMat);
-      ring.position.set(lx, 0.755, -2.185);
-      root.add(ring);
+      ring.position.set(lx, 0.721, -2.189);
       const core = new THREE.Mesh(shared.tailCoreGeo, tailMat);
-      core.position.set(lx, 0.755, -2.186);
-      root.add(core);
+      core.position.set(lx, 0.721, -2.185);
+      for (const part of [back, ring, core]) part.scale.set(scale, scale, 1);
+      root.add(back, ring, core);
     }
     if (hero) {
       // Recessed quad tailpipes (two per side) tucked into the valance, not bright chrome stubs.
-      for (const ox of [0.3, 0.42] as const) {
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.11, 12, 1, true).rotateX(Math.PI / 2), shared.darkMetal);
-        pipe.position.set(side * ox, 0.36, -2.09);
-        root.add(pipe);
-        const bore = new THREE.Mesh(new THREE.CircleGeometry(0.032, 12).rotateY(Math.PI), shared.black);
-        bore.position.set(side * ox, 0.36, -2.146);
-        root.add(bore);
+      for (const ox of [0.436, 0.564] as const) {
+        const pipe = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.007, 8, 32), shared.rim);
+        pipe.position.set(side * ox, 0.367, -2.177);
+        const bore = new THREE.Mesh(new THREE.CircleGeometry(0.048, 32).rotateY(Math.PI), shared.black);
+        bore.position.set(side * ox, 0.367, -2.169);
+        root.add(pipe, bore);
       }
     } else {
       const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.2, 10).rotateX(Math.PI / 2), shared.accentChrome);
@@ -1215,7 +1205,7 @@ function buildCar(team: TeamSpec, shared: Shared, withBeam: boolean): CarVisual 
     root.add(pool);
   }
 
-  return { root, shadow, steerPivots, spins, tailMat, wheelAngle: 0, steerAngle: 0 };
+  return { root, shadow, steerPivots, spins, tailMat, spillMat, wheelAngle: 0, steerAngle: 0 };
 }
 
 export function buildCars(scene: THREE.Scene, count: number): CarVisual[] {
@@ -1288,5 +1278,6 @@ export function syncCars(cars: CarVisual[], snapshot: RaceSnapshot, course: Cour
     for (const spin of car.spins) spin.rotation.x = car.wheelAngle;
     const braking = r.inputs.brake > 0.1 || r.inputs.handbrake || r.race.finished;
     car.tailMat.emissiveIntensity = braking ? 3.0 : 0.75;
+    car.spillMat.opacity = braking ? 0.85 : 0.38;
   }
 }

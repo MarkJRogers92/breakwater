@@ -438,6 +438,16 @@ Claude Sonnet pro the sky/city/shadow patches.
 - Lead inspected R29 side/front/crop; no further independent review after R29 (R28 review governed the
   silhouette direction).
 
+## Round 30 — integrated GT body and dusk harbor
+
+- Rebuilt the shared shoulders, nose and rear bumper, closing the gap under the cabin and
+  continuing the stripe across the trunk. Reworked lamps, grille, plate, wheels and exhausts.
+- Added brake-responsive wet-road light streaks, weathered cargo doors and ribs, and worn
+  hazard bands around the circuit. Retuned the sky, road sheen and distant city lighting.
+- Car and port geometry, tail-reflection pixels, both TypeScript checks, 19 simulation tests,
+  native WebGPU smoke and nine captures passed. Independent car and environment observers
+  found no blocking visual issue. See [R30 notes and checks](evidence/r30/notes.md).
+
 ### Harbor slice — files and design
 - New: `index.html`, `src/style.css`, `src/main.ts`, `src/view/textures.ts` (procedural canvas textures: asphalt color/roughness, concrete, water, dusk sky, signs, checkers, puddles, chevrons, roundels), `src/view/track.ts` (road/shoulders/embankments from `HARBOR.samples` y/width, barriers with inner faces on rail points, markings, grid slots, puddles, Start/Finish gantry, Slingshot entry/exit gantries, painted chevrons), `src/view/cars.ts` (extruded hull, tinted greenhouse prism, pillars, aero, lights, wheels, roundels, clearcoat paint, contact shadow, hero headlight pool), `src/view/world.ts` (sky dome + PMREM environment from procedural equirect, FogExp2, lights/PCF shadow setup, quay, water, three cranes, freighter, instanced containers, warehouse, tanks, lighthouse, lamps/pools, distant silhouettes/rounded hills), `tests/harbor-harness.mjs`, `tests/harbor-smoke.mjs`, `tests/harbor-evidence.mjs`, `evidence/*.png`.
 - `src/main.ts`: `createRace(HARBOR, HERO_CAR, 1, { racerCount: 4 })`; input only from keyboard (`stepRace(race, input)`, no `aiPlayer`); fixed 120 Hz accumulator, max 8 steps/frame, frame dt clamp 0.1 s, backlog clamp, auto-pause + key release on blur/visibility hidden; damped low chase camera; HUD and start/pause/finish/fatal overlays; startup rejects anything other than active `WebGPUBackend` with a live device.

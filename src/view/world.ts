@@ -5,6 +5,7 @@ import { cameraPosition, equirectUV, positionWorld, texture } from "three/tsl";
 import { HARBOR, courseSampleAt, type Course, type TrackSample } from "../sim/course.ts";
 import {
   makeConcreteTexture,
+  makeContainerTexture,
   makeGlowTexture,
   makeLightPoolTexture,
   makeSkyTexture,
@@ -105,7 +106,18 @@ function weatherContainerColor(hex: number, rand: () => number): number {
   return (Math.min(255, r) << 16) | (Math.min(255, g) << 8) | Math.min(255, b);
 }
 
-/** Corrugated ribs, edge rails and corner posts stamped onto an instanced container box. */
+export function containerGeometry(w: number, h: number, l: number): THREE.BoxGeometry {
+  const g = new THREE.BoxGeometry(w, h, l);
+  const uv = g.getAttribute("uv"), normal = g.getAttribute("normal");
+  for (let i = 0; i < uv.count; i++) {
+    const end = Math.abs(normal.getZ(i)) > 0.5;
+    const x = (end ? 1024 : 0) + 4 + uv.getX(i) * (end ? 504 : 1016);
+    uv.setXY(i, x / 1536, (4 + uv.getY(i) * 504) / 512);
+  }
+  return g;
+}
+
+/** Raised edge rails and corner posts; smaller ribs are baked into the steel. */
 function addContainerDetails(
   batch: StampBatch,
   item: { x: number; y: number; z: number; rot?: number; color: number },
@@ -122,10 +134,6 @@ function addContainerDetails(
   };
   const sideX = w / 2 + 0.02;
   for (const sx of [-1, 1]) {
-    for (let k = 0; k < 6; k++) {
-      const lz = -l / 2 + 0.38 + (k * (l - 0.76)) / 5;
-      stamp(sx * sideX, 0, lz, 0.07, h - 0.26, 0.1);
-    }
     for (const sy of [-1, 1]) stamp(sx * sideX, sy * (h / 2 - 0.1), 0, 0.08, 0.09, l - 0.1);
   }
   for (const sx of [-1, 1]) {
@@ -285,7 +293,7 @@ function buildCrane(
   parent.add(g);
 }
 
-function buildShip(parent: THREE.Group, mats: { hull: THREE.Material; red: THREE.Material; white: THREE.Material; dark: THREE.Material; warm: THREE.Material; steel: THREE.Material }): void {
+function buildShip(parent: THREE.Group, mats: { hull: THREE.Material; red: THREE.Material; white: THREE.Material; dark: THREE.Material; warm: THREE.Material; steel: THREE.Material; cargo: THREE.Material; rails: THREE.Material }): void {
   const ship = new THREE.Group();
   ship.position.set(-31.5, 0, 51);
   parent.add(ship);
@@ -312,18 +320,17 @@ function buildShip(parent: THREE.Group, mats: { hull: THREE.Material; red: THREE
   // deck cargo (instanced, colors per box)
   const palette = [0xb64a2e, 0x1d6b78, 0x263955, 0xd2a03f, 0x6a3038, 0x58695f, 0xc9c2b2];
   const rand = rng(0x5a1b);
-  const containerGeo = new THREE.BoxGeometry(2.38, 2.52, 5.9);
+  const containerGeo = containerGeometry(2.38, 2.52, 5.9);
   const items: { x: number; y: number; z: number; color: number }[] = [];
   for (let row = 0; row < 4; row++) {
     for (let col = 0; col < 8; col++) {
       const h = 1 + Math.floor(rand() * 2.6);
       for (let lvl = 0; lvl < h; lvl++) {
-        items.push({ x: -3.75 + row * 2.5, y: 4.65 + 1.27 + lvl * 2.57, z: -22 + col * 6.1, color: palette[Math.floor(rand() * palette.length)] });
+        items.push({ x: -3.75 + row * 2.5, y: 4.47 + 1.26 + lvl * 2.52, z: -22 + col * 6.1, color: palette[Math.floor(rand() * palette.length)] });
       }
     }
   }
-  const shipCargoMat = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.68, metalness: 0.18 });
-  const shipCargo = new THREE.InstancedMesh(containerGeo, shipCargoMat, items.length);
+  const shipCargo = new THREE.InstancedMesh(containerGeo, mats.cargo, items.length);
   const m = new THREE.Matrix4();
   const color = new THREE.Color();
   const weatherRand = rng(0x5a1b7);
@@ -340,7 +347,7 @@ function buildShip(parent: THREE.Group, mats: { hull: THREE.Material; red: THREE
   ship.add(shipCargo);
   const shipDetails = new StampBatch();
   for (const it of items) addContainerDetails(shipDetails, it, 2.38, 2.52, 5.9);
-  shipDetails.build(ship, UNIT_BOX, shipCargoMat, { color: true, cast: false, receive: true });
+  shipDetails.build(ship, UNIT_BOX, mats.rails, { color: true, cast: false, receive: true });
 
   // stern superstructure, bridge, funnel and mast
   addBox(ship, 8.4, 9.8, 8.2, 0, 4.65 + 4.9, -31.5, mats.white);
@@ -661,13 +668,14 @@ function buildPort(parent: THREE.Group, _course: Course): void {
   buildCrane(parent, -9.0, 20, 43, 0, craneMats);
   buildCrane(parent, -9.0, 65, 45, 1, craneMats);
   buildCrane(parent, -9.0, 106, 42, 2, craneMats);
-  buildShip(parent, { hull: hullMat, red: hullRed, white: offWhite, dark: darkMat, warm: warmLight, steel });
+  const rails = new THREE.MeshStandardNodeMaterial({ roughness: 0.7, metalness: 0.2 });
+  const cargo = new THREE.MeshStandardNodeMaterial({ map: makeContainerTexture(), roughness: 0.65, metalness: 0.18 });
+  buildShip(parent, { hull: hullMat, red: hullRed, white: offWhite, dark: darkMat, warm: warmLight, steel, cargo, rails });
 
   // container yard: one instanced mesh, per-instance colors, varied stack heights and lanes
   const palette = [0xb84b2f, 0x1b707c, 0x243752, 0xd3a13c, 0x6e3138, 0x53675a, 0xcfc7b6, 0x3c5b86, 0x9a5a2e];
   const rand = rng(0xc07a);
-  const yardGeo = new THREE.BoxGeometry(2.44, 2.56, 6.06);
-  const yardMat = new THREE.MeshStandardNodeMaterial({ color: 0xffffff, roughness: 0.7, metalness: 0.2 });
+  const yardGeo = containerGeometry(2.44, 2.56, 6.06);
   const yardItems: { x: number; y: number; z: number; rot: number; color: number }[] = [];
   for (let row = 0; row < 6; row++) {
     for (let col = 0; col < 28; col++) {
@@ -683,7 +691,7 @@ function buildPort(parent: THREE.Group, _course: Course): void {
       }
     }
   }
-  const yard = new THREE.InstancedMesh(yardGeo, yardMat, yardItems.length);
+  const yard = new THREE.InstancedMesh(yardGeo, cargo, yardItems.length);
   const ym = new THREE.Matrix4();
   const yq = new THREE.Quaternion();
   const ys = new THREE.Vector3(1, 1, 1);
@@ -705,7 +713,7 @@ function buildPort(parent: THREE.Group, _course: Course): void {
   parent.add(yard);
   const yardDetails = new StampBatch();
   for (const it of yardItems) addContainerDetails(yardDetails, it, 2.44, 2.56, 6.06);
-  yardDetails.build(parent, UNIT_BOX, yardMat, { color: true, cast: false, receive: true });
+  yardDetails.build(parent, UNIT_BOX, rails, { color: true, cast: false, receive: true });
 
   // warehouse A-4 with gable roof, loading doors, warm strip windows and a facade sign
   const warehouse = new THREE.Group();
@@ -959,12 +967,19 @@ function buildPort(parent: THREE.Group, _course: Course): void {
   shore.name = "far-shore-ridges";
   parent.add(shore);
 
-  // city: dark instanced bodies (shared farPanels batch) + one HDR-boosted emissive batch for
-  // windows, street lamps and red aviation lights, so they survive the fog at ~450 m
-  // R19: city bodies get their own unfogged unlit batch (fog flattened every value to the fog colour)
+  // Separate the lit and shaded faces without putting the far skyline back into dense fog.
   const cityLights = new StampBatch();
   const cityBodies = new StampBatch();
-  const cityBodyMat = new THREE.MeshBasicNodeMaterial({ color: 0xffffff, fog: false, toneMapped: false });
+  const cityBox = new THREE.BoxGeometry(1, 1, 1);
+  const cityPos = cityBox.getAttribute("position"), cityNorm = cityBox.getAttribute("normal");
+  const faceTint: number[] = [];
+  for (let i = 0; i < cityPos.count; i++) {
+    const haze = 0.5 - cityPos.getY(i);
+    const face = 0.89 + 0.22 * cityNorm.getX(i);
+    faceTint.push(face + 0.49 * haze, face + 0.34 * haze, face + 0.22 * haze);
+  }
+  cityBox.setAttribute("color", new THREE.Float32BufferAttribute(faceTint, 3));
+  const cityBodyMat = new THREE.MeshBasicNodeMaterial({ vertexColors: true, fog: false, toneMapped: false });
   const cityLightMat = new THREE.MeshBasicNodeMaterial({ color: 0xffffff, fog: false, toneMapped: false });
   const roofR = rng(0x7001f);
   // R20: unfogged bodies blended toward the local mauve haze (more at street level) so the city sits at
@@ -974,25 +989,28 @@ function buildPort(parent: THREE.Group, _course: Course): void {
   const cityR = rng(0xc17e5);
   const bodyCols = [0x2a2938, 0x34313f, 0x3e3a4c, 0x302c3a, 0x453f50, 0x37303c];
   const winCols = [0xffb865, 0xffc47a, 0xffdca0, 0xffb865, 0xa8d4ff, 0xffa24d];
-  const facadeWindows = (px: number, pz: number, yaw: number, w: number, d: number, h: number, lit: number): void => {
+  const windowR = rng(0x41a07);
+  const facadeWindows = (px: number, pz: number, yaw: number, w: number, d: number, h: number, lit: number, body: number): void => {
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
     const tx = Math.cos(yaw);
     const tz = -Math.sin(yaw);
-    const cols = Math.max(2, Math.floor((w - 3) / 3.3));
-    const rows = Math.max(1, Math.floor((h - 3) / 3.8));
+    const cols = Math.max(2, Math.floor((w - 3) / 2.7));
+    const rows = Math.max(1, Math.floor((h - 3) / 3.35));
     const sp = (w - 3) / cols;
     const off = d / 2 + 0.15;
     // R18: one dominant tint per building, whole floors dark, irregular occupancy
     const tint = winCols[Math.floor(cityR() * winCols.length)];
     for (let r = 0; r < rows; r++) {
-      if (cityR() < 0.22) continue; // dark floor
-      const floorLit = lit * (0.5 + cityR());
+      const y = 3.2 + r * 3.35;
+      cityBody(px, y, pz, w + 0.16, 1.54, d + 0.16, yaw, shadeHex(body, 0.78));
+      if (windowR() < 0.17) continue;
+      const floorLit = lit * (0.72 + windowR());
       for (let c = 0; c < cols; c++) {
-        if (cityR() > floorLit) continue;
+        if (windowR() > floorLit) continue;
         const lx = (c - (cols - 1) / 2) * sp;
-        const wc = cityR() < 0.8 ? tint : winCols[Math.floor(cityR() * winCols.length)];
-        cityLights.add(px + fx * off + tx * lx, 0.8 + 2.4 + r * 3.8, pz + fz * off + tz * lx, 1.5, 1.1, 0.3, yaw, shadeHex(wc, 0.5 + 0.26 * roofR()));
+        const wc = windowR() < 0.8 ? tint : winCols[Math.floor(windowR() * winCols.length)];
+        cityLights.add(px + fx * off + tx * lx, y, pz + fz * off + tz * lx, 1.68, 1.12, 0.3, yaw, shadeHex(wc, 0.53 + 0.34 * windowR()));
       }
     }
   };
@@ -1014,7 +1032,7 @@ function buildPort(parent: THREE.Group, _course: Course): void {
       const sh = 2.5 + roofR() * (downtown ? 9 : 4);
       cityBody(px + Math.cos(yaw) * sb, 0.8 + h + sh / 2 - 0.2, pz - Math.sin(yaw) * sb, w * 0.62, sh, d * 0.6, yaw, shadeHex(bodyHex, 0.88));
     }
-    facadeWindows(px, pz, yaw, w, d, h, 0.18 + cityR() * 0.3);
+    facadeWindows(px, pz, yaw, w, d, h, 0.18 + cityR() * 0.3, bodyHex);
     if (downtown && cityR() < 0.35) {
       const ah = 8 + cityR() * 8;
       cityBody(px, 0.8 + h + ah / 2, pz, 0.5, ah, 0.5, 0, 0x1e1c28);
@@ -1035,7 +1053,7 @@ function buildPort(parent: THREE.Group, _course: Course): void {
     const yaw = tp + Math.PI;
     cityBody(px, 0.8 + th / 2 - 0.3, pz, tw, th, tw, yaw, tc);
     cityBody(px, 0.8 + th + 1.5, pz, tw * 0.6, 3, tw * 0.6, yaw, shadeHex(tc, 0.6));
-    facadeWindows(px, pz, yaw, tw, tw, th, 0.32);
+    facadeWindows(px, pz, yaw, tw, tw, th, 0.32, tc);
     const tx = Math.cos(yaw);
     const tz = -Math.sin(yaw);
     const tfx = Math.sin(yaw);
@@ -1152,7 +1170,7 @@ function buildPort(parent: THREE.Group, _course: Course): void {
     cityLights.add(cx + tipX, tipY + 2.2, cz, 1.0, 1.0, 1.0, 0, 0xff2a1a);
   }
   // built after the crane loop so the crane aviation lights are included
-  cityBodies.build(parent, UNIT_BOX, cityBodyMat, { color: true, cast: false, receive: false });
+  cityBodies.build(parent, cityBox, cityBodyMat, { color: true, cast: false, receive: false });
   cityLights.build(parent, UNIT_BOX, cityLightMat, { color: true, cast: false, receive: false });
   const craneGeo = new THREE.BufferGeometry();
   craneGeo.setAttribute("position", new THREE.Float32BufferAttribute(cranePos, 3));
